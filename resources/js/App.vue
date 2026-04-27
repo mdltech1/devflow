@@ -11,6 +11,7 @@
         </RouterView>
       </main>
     </div>
+    <ToastNotifications />
   </div>
 </template>
 
@@ -18,6 +19,7 @@
 import { onMounted } from 'vue'
 import AppNavbar from './components/AppNavbar.vue'
 import AppSidebar from './components/AppSidebar.vue'
+import ToastNotifications from './components/ToastNotifications.vue'
 import { useAuthStore } from './stores/auth'
 
 const auth = useAuthStore()

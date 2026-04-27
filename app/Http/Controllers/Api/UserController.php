@@ -53,15 +53,29 @@ class UserController extends Controller
 
     public function update(Request $request)
     {
+        $user = $request->user();
+
         $data = $request->validate([
             'name'     => 'sometimes|string|max:255',
+            'username' => 'sometimes|string|max:50|alpha_dash|unique:users,username,' . $user->id,
             'bio'      => 'sometimes|nullable|string|max:500',
             'location' => 'sometimes|nullable|string|max:100',
             'website'  => 'sometimes|nullable|url|max:255',
         ]);
 
-        $request->user()->update($data);
+        $user->update($data);
 
-        return response()->json($request->user()->fresh());
+        $fresh = $user->fresh();
+
+        return response()->json([
+            'id'         => $fresh->id,
+            'name'       => $fresh->name,
+            'username'   => $fresh->username,
+            'bio'        => $fresh->bio,
+            'avatar_url' => $fresh->avatar_url,
+            'location'   => $fresh->location,
+            'website'    => $fresh->website,
+            'reputation' => $fresh->reputation,
+        ]);
     }
 }
