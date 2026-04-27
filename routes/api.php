@@ -8,41 +8,56 @@ use App\Http\Controllers\Api\TagController;
 use App\Http\Controllers\Api\CommentController;
 use App\Http\Controllers\Api\UserController;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+
+RateLimiter::for('auth', fn (Request $r) => Limit::perMinute(10)->by($r->ip()));
+RateLimiter::for('votes', fn (Request $r) => Limit::perMinute(30)->by($r->user()?->id ?: $r->ip()));
+RateLimiter::for('write', fn (Request $r) => Limit::perMinute(20)->by($r->user()?->id ?: $r->ip()));
+RateLimiter::for('api', fn (Request $r) => Limit::perMinute(120)->by($r->user()?->id ?: $r->ip()));
 
 // Auth
-Route::post('/register', [AuthController::class, 'register']);
-Route::post('/login',    [AuthController::class, 'login']);
+Route::middleware('throttle:auth')->group(function () {
+    Route::post('/register', [AuthController::class, 'register']);
+    Route::post('/login',    [AuthController::class, 'login']);
+});
 
-// Public
-Route::get('/questions',        [QuestionController::class, 'index']);
-Route::get('/questions/{slug}', [QuestionController::class, 'show']);
-Route::get('/tags',             [TagController::class, 'index']);
-Route::get('/tags/popular',     [TagController::class, 'popular']);
-Route::get('/tags/{slug}',      [TagController::class, 'show']);
-Route::get('/users/{username}',           [UserController::class, 'show']);
-Route::get('/users/{username}/questions', [UserController::class, 'questions']);
-Route::get('/users/{username}/answers',   [UserController::class, 'answers']);
+// Public (read)
+Route::middleware('throttle:api')->group(function () {
+    Route::get('/questions',        [QuestionController::class, 'index']);
+    Route::get('/questions/{slug}', [QuestionController::class, 'show']);
+    Route::get('/tags',             [TagController::class, 'index']);
+    Route::get('/tags/popular',     [TagController::class, 'popular']);
+    Route::get('/tags/{slug}',      [TagController::class, 'show']);
+    Route::get('/users/{username}',           [UserController::class, 'show']);
+    Route::get('/users/{username}/questions', [UserController::class, 'questions']);
+    Route::get('/users/{username}/answers',   [UserController::class, 'answers']);
+});
 
 // Authenticated
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me',      [AuthController::class, 'me']);
+    Route::put('/me',      [UserController::class, 'update']);
 
-    Route::post('/questions',           [QuestionController::class, 'store']);
-    Route::put('/questions/{question}', [QuestionController::class, 'update']);
-    Route::delete('/questions/{question}', [QuestionController::class, 'destroy']);
+    Route::middleware('throttle:write')->group(function () {
+        Route::post('/questions',              [QuestionController::class, 'store']);
+        Route::put('/questions/{question}',    [QuestionController::class, 'update']);
+        Route::delete('/questions/{question}', [QuestionController::class, 'destroy']);
 
-    Route::post('/questions/{question}/answers', [AnswerController::class, 'store']);
-    Route::put('/answers/{answer}',              [AnswerController::class, 'update']);
-    Route::delete('/answers/{answer}',           [AnswerController::class, 'destroy']);
-    Route::post('/answers/{answer}/accept',      [AnswerController::class, 'accept']);
+        Route::post('/questions/{question}/answers', [AnswerController::class, 'store']);
+        Route::put('/answers/{answer}',              [AnswerController::class, 'update']);
+        Route::delete('/answers/{answer}',           [AnswerController::class, 'destroy']);
+        Route::post('/answers/{answer}/accept',      [AnswerController::class, 'accept']);
 
-    Route::post('/questions/{question}/vote', [VoteController::class, 'voteQuestion']);
-    Route::post('/answers/{answer}/vote',     [VoteController::class, 'voteAnswer']);
+        Route::post('/questions/{question}/comments', [CommentController::class, 'storeForQuestion']);
+        Route::post('/answers/{answer}/comments',     [CommentController::class, 'storeForAnswer']);
+        Route::delete('/comments/{comment}',          [CommentController::class, 'destroy']);
+    });
 
-    Route::post('/questions/{question}/comments', [CommentController::class, 'storeForQuestion']);
-    Route::post('/answers/{answer}/comments',     [CommentController::class, 'storeForAnswer']);
-    Route::delete('/comments/{comment}',          [CommentController::class, 'destroy']);
-
-    Route::put('/me', [UserController::class, 'update']);
+    Route::middleware('throttle:votes')->group(function () {
+        Route::post('/questions/{question}/vote', [VoteController::class, 'voteQuestion']);
+        Route::post('/answers/{answer}/vote',     [VoteController::class, 'voteAnswer']);
+    });
 });

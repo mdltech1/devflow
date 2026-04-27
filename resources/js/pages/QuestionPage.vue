@@ -56,9 +56,16 @@
 
         <!-- Edit mode -->
         <div v-else class="inline-edit">
-          <textarea v-model="editingQuestion.body" class="edit-textarea" rows="12" />
+          <div class="form-group">
+            <label class="form-label">Titre</label>
+            <input v-model="editingQuestion.title" type="text" class="form-input" maxlength="255" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Description</label>
+            <textarea v-model="editingQuestion.body" class="edit-textarea" rows="12" />
+          </div>
           <div class="inline-edit-actions">
-            <button class="btn-primary btn-sm" :disabled="editingQuestion.saving || editingQuestion.body.length < 30" @click="saveQuestion">
+            <button class="btn-primary btn-sm" :disabled="editingQuestion.saving || editingQuestion.body.length < 30 || editingQuestion.title.length < 15" @click="saveQuestion">
               <span v-if="editingQuestion.saving" class="spinner-sm"></span>
               Enregistrer
             </button>
@@ -168,14 +175,18 @@ const submitting = ref(false)
 const editingQuestion = ref(null)
 
 function startEditQuestion() {
-  editingQuestion.value = { body: question.value.body, saving: false }
+  editingQuestion.value = { title: question.value.title, body: question.value.body, saving: false }
 }
 
 async function saveQuestion() {
   editingQuestion.value.saving = true
   try {
-    const { data } = await api.put(`/questions/${question.value.id}`, { body: editingQuestion.value.body })
-    question.value.body = data.body
+    const { data } = await api.put(`/questions/${question.value.id}`, {
+      title: editingQuestion.value.title,
+      body:  editingQuestion.value.body,
+    })
+    question.value.title = data.title
+    question.value.body  = data.body
     question.value.updated_at = data.updated_at
     editingQuestion.value = null
     notify.add('Question modifiée avec succès.')

@@ -9,7 +9,7 @@ const routes = [
     { path: '/users/:username', name: 'user', component: () => import('../pages/UserPage.vue') },
     { path: '/login',       name: 'login',    component: () => import('../pages/LoginPage.vue'),    meta: { guestOnly: true } },
     { path: '/register',    name: 'register', component: () => import('../pages/RegisterPage.vue'), meta: { guestOnly: true } },
-    { path: '/:pathMatch(.*)*', redirect: '/' },
+    { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('../pages/NotFoundPage.vue') },
 ]
 
 const router = createRouter({

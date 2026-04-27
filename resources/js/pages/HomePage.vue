@@ -140,8 +140,15 @@
             </svg>
           </div>
           <h3>Aucune question trouvée</h3>
-          <p>Soyez le premier à poser une question sur ce sujet !</p>
-          <RouterLink v-if="auth.isAuthenticated" to="/ask" class="btn-primary">Poser une question</RouterLink>
+          <p v-if="route.query.q || route.query.tag">
+            Aucun résultat pour cette recherche. Soyez le premier à poser cette question !
+          </p>
+          <p v-else>Aucune question pour l'instant. Lancez la discussion !</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:4px">
+            <RouterLink v-if="auth.isAuthenticated" to="/ask" class="btn-primary">Poser une question</RouterLink>
+            <RouterLink v-else to="/register" class="btn-primary">Rejoindre DevFlow</RouterLink>
+            <RouterLink v-if="route.query.q || route.query.tag" to="/" class="btn-ghost">Voir toutes les questions</RouterLink>
+          </div>
         </div>
 
         <!-- Question list -->
