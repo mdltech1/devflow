@@ -124,6 +124,21 @@ class QuestionController extends Controller
         return response()->json(null, 204);
     }
 
+    public function related(Question $question)
+    {
+        $tagIds = $question->tags->pluck('id');
+
+        $related = Question::with(['user', 'tags'])
+            ->withCount('answers')
+            ->whereHas('tags', fn($q) => $q->whereIn('tags.id', $tagIds))
+            ->where('id', '!=', $question->id)
+            ->orderByDesc('votes_count')
+            ->limit(5)
+            ->get();
+
+        return response()->json($related);
+    }
+
     private function questionResource(Question $q): array
     {
         return [

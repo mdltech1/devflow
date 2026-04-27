@@ -1,5 +1,4 @@
 <template>
-  <!-- Confirm delete modal -->
   <ConfirmModal
     v-model="modal.open"
     :title="modal.title"
@@ -9,11 +8,11 @@
     @cancel="modal.open = false"
   />
 
-  <div v-if="loading" class="loading-page">
-    <div class="spinner"></div>
-  </div>
+  <div v-if="loading" class="loading-page"><div class="spinner"></div></div>
 
-  <div v-else-if="question" class="page-question">
+  <div v-else-if="question" class="page-question-layout">
+  <div class="page-question">
+
     <!-- Question header -->
     <div class="question-header">
       <h1 class="question-page-title">{{ question.title }}</h1>
@@ -40,6 +39,10 @@
           <MarkdownRenderer :content="question.body" />
           <div class="post-footer">
             <div class="post-actions">
+                      <button v-if="auth.isAuthenticated" class="action-link" :class="{ 'action-link--bookmarked': isBookmarked }" @click="toggleBookmark" :title="isBookmarked ? 'Retirer des favoris' : 'Sauvegarder'">
+                <svg viewBox="0 0 20 20" :fill="isBookmarked ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.5" style="width:14px;height:14px"><path d="M5 4a2 2 0 012-2h6a2 2 0 012 2v14l-5-2.5L5 18V4z"/></svg>
+                {{ isBookmarked ? 'Sauvegardée' : 'Sauvegarder' }}
+              </button>
               <button v-if="auth.user?.id === question.user?.id" class="action-link" @click="startEditQuestion">Modifier</button>
               <button v-if="auth.user?.id === question.user?.id" class="action-link action-link--danger" @click="deleteQuestion">Supprimer</button>
             </div>
@@ -54,7 +57,7 @@
           </div>
         </template>
 
-        <!-- Edit mode -->
+        <!-- Edit mode (question) -->
         <div v-else class="inline-edit">
           <div class="form-group">
             <label class="form-label">Titre</label>
@@ -62,10 +65,35 @@
           </div>
           <div class="form-group">
             <label class="form-label">Description</label>
-            <textarea v-model="editingQuestion.body" class="edit-textarea" rows="12" />
+            <textarea v-model="editingQuestion.body" class="edit-textarea" rows="10" />
+          </div>
+          <!-- Tag editor -->
+          <div class="form-group">
+            <label class="form-label">Tags</label>
+            <div class="tag-input-pills" @click="$el.querySelector('.tag-input')?.focus()">
+              <span v-for="(tag, i) in editingQuestion.tags" :key="i" class="tag-pill tag-pill--removable" :style="{'--tag-color':'#6366f1'}">
+                {{ tag }}
+                <button type="button" @click.stop="editingQuestion.tags.splice(i,1)">×</button>
+              </span>
+              <input
+                v-if="editingQuestion.tags.length < 5"
+                v-model="editTagInput"
+                class="tag-input"
+                placeholder="Ajouter un tag…"
+                @keydown.enter.prevent="addEditTag"
+                @keydown.comma.prevent="addEditTag"
+                @keydown.backspace="onEditTagBackspace"
+                list="edit-tag-suggestions"
+              />
+              <datalist id="edit-tag-suggestions">
+                <option v-for="s in tagSuggestions" :key="s" :value="s" />
+              </datalist>
+            </div>
           </div>
           <div class="inline-edit-actions">
-            <button class="btn-primary btn-sm" :disabled="editingQuestion.saving || editingQuestion.body.length < 30 || editingQuestion.title.length < 15" @click="saveQuestion">
+            <button class="btn-primary btn-sm"
+              :disabled="editingQuestion.saving || editingQuestion.body.length < 30 || editingQuestion.title.length < 15 || !editingQuestion.tags.length"
+              @click="saveQuestion">
               <span v-if="editingQuestion.saving" class="spinner-sm"></span>
               Enregistrer
             </button>
@@ -79,8 +107,19 @@
 
     <!-- Answers -->
     <div v-if="question.answers?.length" class="answers-section">
-      <h2 class="answers-title">{{ question.answers.length }} Réponse{{ question.answers.length > 1 ? 's' : '' }}</h2>
-      <div v-for="answer in question.answers" :key="answer.id" class="post-layout" :class="{ 'post-layout--accepted': answer.is_accepted }">
+      <div class="answers-header">
+        <h2 class="answers-title">{{ question.answers.length }} Réponse{{ question.answers.length > 1 ? 's' : '' }}</h2>
+        <!-- Sort controls -->
+        <div class="answer-sort">
+          <button v-for="s in answerSorts" :key="s.value"
+            class="answer-sort-btn" :class="{ 'answer-sort-btn--active': answerSort === s.value }"
+            @click="answerSort = s.value">
+            {{ s.label }}
+          </button>
+        </div>
+      </div>
+
+      <div v-for="answer in sortedAnswers" :key="answer.id" class="post-layout" :class="{ 'post-layout--accepted': answer.is_accepted }">
         <VoteWidget type="answer" :id="answer.id" :votes="answer.votes_count" :accepted="answer.is_accepted" />
         <div class="post-content">
           <div v-if="answer.is_accepted" class="accepted-banner">
@@ -108,7 +147,7 @@
             </div>
           </template>
 
-          <!-- Edit mode -->
+          <!-- Edit mode (answer) -->
           <div v-else class="inline-edit">
             <textarea v-model="editingAnswerBody" class="edit-textarea" rows="10" />
             <div class="inline-edit-actions">
@@ -129,7 +168,15 @@
     <div v-if="auth.isAuthenticated" class="answer-form-section">
       <h2 class="answers-title">Votre réponse</h2>
       <form @submit.prevent="submitAnswer" class="answer-form">
-        <textarea v-model="answerBody" class="answer-textarea" placeholder="Rédigez votre réponse en Markdown..." rows="10"></textarea>
+        <!-- Preview toggle -->
+        <div class="answer-tabs">
+          <button type="button" class="answer-tab" :class="{ 'answer-tab--active': !showAnswerPreview }" @click="showAnswerPreview = false">Rédiger</button>
+          <button type="button" class="answer-tab" :class="{ 'answer-tab--active': showAnswerPreview }" @click="showAnswerPreview = true" :disabled="!answerBody">Aperçu</button>
+        </div>
+        <textarea v-if="!showAnswerPreview" v-model="answerBody" class="answer-textarea" placeholder="Rédigez votre réponse en Markdown..." rows="10"></textarea>
+        <div v-else class="preview-box" style="min-height:200px">
+          <MarkdownRenderer :content="answerBody" />
+        </div>
         <div class="answer-form-footer">
           <span class="answer-char-count" :class="{ 'answer-char-count--ok': answerBody.length >= 30 }">
             {{ answerBody.length }}/30 caractères minimum
@@ -148,10 +195,30 @@
       </p>
     </div>
   </div>
+
+  <!-- Related questions sidebar -->
+  <aside v-if="relatedQuestions.length" class="related-sidebar">
+    <div class="related-card">
+      <h3 class="related-title">Questions connexes</h3>
+      <div class="related-list">
+        <RouterLink
+          v-for="q in relatedQuestions"
+          :key="q.id"
+          :to="`/questions/${q.slug}`"
+          class="related-item"
+        >
+          <span class="related-votes" :class="{ 'related-votes--accepted': q.accepted_answer_id }">{{ q.votes_count }}</span>
+          <span class="related-q-title">{{ q.title }}</span>
+        </RouterLink>
+      </div>
+    </div>
+  </aside>
+
+  </div>
 </template>
 
 <script setup>
-import { ref, onMounted, reactive } from 'vue'
+import { ref, computed, onMounted, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationsStore } from '../stores/notifications'
@@ -161,32 +228,82 @@ import CommentList from '../components/CommentList.vue'
 import ConfirmModal from '../components/ConfirmModal.vue'
 import api from '../api'
 
-const route = useRoute()
+const route  = useRoute()
 const router = useRouter()
-const auth = useAuthStore()
+const auth   = useAuthStore()
 const notify = useNotificationsStore()
 
-const question = ref(null)
-const loading = ref(true)
-const answerBody = ref('')
-const submitting = ref(false)
+const question          = ref(null)
+const loading           = ref(true)
+const answerBody        = ref('')
+const submitting        = ref(false)
+const showAnswerPreview = ref(false)
+const tagSuggestions    = ref([])
+const relatedQuestions  = ref([])
+const isBookmarked      = ref(false)
+
+async function toggleBookmark() {
+  try {
+    const { data } = await api.post(`/questions/${question.value.id}/bookmark`)
+    isBookmarked.value = data.bookmarked
+    notify.add(data.bookmarked ? 'Question sauvegardée.' : 'Question retirée des favoris.')
+  } catch { notify.add('Erreur.', 'error') }
+}
+
+// Answer sort
+const answerSort  = ref('votes')
+const answerSorts = [
+  { value: 'votes',   label: 'Plus votées' },
+  { value: 'newest',  label: 'Plus récentes' },
+  { value: 'oldest',  label: 'Plus anciennes' },
+]
+const sortedAnswers = computed(() => {
+  if (!question.value?.answers) return []
+  const arr = [...question.value.answers]
+  if (answerSort.value === 'votes')   return arr.sort((a, b) => b.votes_count - a.votes_count)
+  if (answerSort.value === 'newest')  return arr.sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+  if (answerSort.value === 'oldest')  return arr.sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+  return arr
+})
 
 // Inline edit — question
 const editingQuestion = ref(null)
+const editTagInput    = ref('')
+
+function onEditTagBackspace() {
+  if (!editTagInput.value && editingQuestion.value?.tags.length)
+    editingQuestion.value.tags.pop()
+}
+
+function addEditTag() {
+  const t = editTagInput.value.trim().toLowerCase().replace(/[^a-z0-9-+#.]/g, '')
+  if (t && !editingQuestion.value.tags.includes(t) && editingQuestion.value.tags.length < 5)
+    editingQuestion.value.tags.push(t)
+  editTagInput.value = ''
+}
 
 function startEditQuestion() {
-  editingQuestion.value = { title: question.value.title, body: question.value.body, saving: false }
+  editingQuestion.value = {
+    title:  question.value.title,
+    body:   question.value.body,
+    tags:   question.value.tags.map(t => t.name),
+    saving: false,
+  }
+  editTagInput.value = ''
 }
 
 async function saveQuestion() {
+  if (editTagInput.value.trim()) addEditTag()
   editingQuestion.value.saving = true
   try {
     const { data } = await api.put(`/questions/${question.value.id}`, {
       title: editingQuestion.value.title,
       body:  editingQuestion.value.body,
+      tags:  editingQuestion.value.tags,
     })
-    question.value.title = data.title
-    question.value.body  = data.body
+    question.value.title      = data.title
+    question.value.body       = data.body
+    question.value.tags       = data.tags
     question.value.updated_at = data.updated_at
     editingQuestion.value = null
     notify.add('Question modifiée avec succès.')
@@ -197,13 +314,13 @@ async function saveQuestion() {
 }
 
 // Inline edit — answer
-const editingAnswerId = ref(null)
-const editingAnswerBody = ref('')
+const editingAnswerId     = ref(null)
+const editingAnswerBody   = ref('')
 const editingAnswerSaving = ref(false)
 
 function startEditAnswer(answer) {
-  editingAnswerId.value = answer.id
-  editingAnswerBody.value = answer.body
+  editingAnswerId.value     = answer.id
+  editingAnswerBody.value   = answer.body
   editingAnswerSaving.value = false
 }
 
@@ -211,7 +328,7 @@ async function saveAnswer(answer) {
   editingAnswerSaving.value = true
   try {
     const { data } = await api.put(`/answers/${answer.id}`, { body: editingAnswerBody.value })
-    answer.body = data.body
+    answer.body       = data.body
     answer.updated_at = data.updated_at
     editingAnswerId.value = null
     notify.add('Réponse modifiée avec succès.')
@@ -222,9 +339,7 @@ async function saveAnswer(answer) {
 }
 
 // Delete modal
-const modal = reactive({
-  open: false, title: '', description: '', loading: false, onConfirm: () => {},
-})
+const modal = reactive({ open: false, title: '', description: '', loading: false, onConfirm: () => {} })
 
 function openModal({ title, description, onConfirm }) {
   Object.assign(modal, { title, description, loading: false, onConfirm, open: true })
@@ -264,10 +379,25 @@ function deleteQuestion() {
 
 onMounted(async () => {
   try {
-    const { data } = await api.get(`/questions/${route.params.slug}`)
-    question.value = data
+    const [qRes, tagsRes] = await Promise.all([
+      api.get(`/questions/${route.params.slug}`),
+      api.get('/tags', { params: { per_page: 50 } }),
+    ])
+    question.value       = qRes.data
+    tagSuggestions.value = tagsRes.data.data.map(t => t.name)
+
+    // Load related questions and bookmark state in background
+    api.get(`/questions/${question.value.id}/related`)
+      .then(r => { relatedQuestions.value = r.data })
+      .catch(() => {})
+
+    if (auth.isAuthenticated) {
+      api.get('/me/bookmarks').then(r => {
+        isBookmarked.value = r.data.data.some(b => b.id === question.value.id)
+      }).catch(() => {})
+    }
   } catch { router.push('/') }
-  finally { loading.value = false }
+  finally  { loading.value = false }
 })
 
 async function submitAnswer() {
@@ -278,7 +408,8 @@ async function submitAnswer() {
     data.comments = []
     question.value.answers.push(data)
     question.value.answers_count++
-    answerBody.value = ''
+    answerBody.value       = ''
+    showAnswerPreview.value = false
     notify.add('Réponse publiée avec succès.')
   } catch (e) {
     notify.add(e.response?.data?.message || 'Erreur lors de la publication.', 'error')
@@ -297,11 +428,10 @@ async function acceptAnswer(answer) {
 function formatDate(d) {
   return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
 }
-
 function timeAgo(d) {
   const diff = Date.now() - new Date(d).getTime()
   const m = Math.floor(diff / 60000)
-  if (m < 1) return 'à l\'instant'
+  if (m < 1)  return 'à l\'instant'
   if (m < 60) return `il y a ${m}min`
   const h = Math.floor(m / 60)
   if (h < 24) return `il y a ${h}h`

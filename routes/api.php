@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\VoteController;
 use App\Http\Controllers\Api\TagController;
 use App\Http\Controllers\Api\CommentController;
 use App\Http\Controllers\Api\UserController;
+use App\Http\Controllers\Api\BookmarkController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -25,8 +26,9 @@ Route::middleware('throttle:auth')->group(function () {
 
 // Public (read)
 Route::middleware('throttle:api')->group(function () {
-    Route::get('/questions',        [QuestionController::class, 'index']);
-    Route::get('/questions/{slug}', [QuestionController::class, 'show']);
+    Route::get('/questions',                    [QuestionController::class, 'index']);
+    Route::get('/questions/{slug}',             [QuestionController::class, 'show']);
+    Route::get('/questions/{question}/related', [QuestionController::class, 'related']);
     Route::get('/tags',             [TagController::class, 'index']);
     Route::get('/tags/popular',     [TagController::class, 'popular']);
     Route::get('/tags/{slug}',      [TagController::class, 'show']);
@@ -39,7 +41,10 @@ Route::middleware('throttle:api')->group(function () {
 Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me',      [AuthController::class, 'me']);
-    Route::put('/me',      [UserController::class, 'update']);
+    Route::put('/me',               [UserController::class, 'update']);
+    Route::put('/me/password',      [UserController::class, 'changePassword']);
+    Route::get('/me/bookmarks',     [BookmarkController::class, 'index']);
+    Route::post('/questions/{question}/bookmark', [BookmarkController::class, 'toggle']);
 
     Route::middleware('throttle:write')->group(function () {
         Route::post('/questions',              [QuestionController::class, 'store']);

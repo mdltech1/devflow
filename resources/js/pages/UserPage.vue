@@ -11,7 +11,7 @@
           <div class="user-info">
             <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
               <h1 class="user-name">{{ user.name }}</h1>
-              <button v-if="isOwnProfile" class="btn-edit-profile" @click="openEdit">
+              <button v-if="isOwnProfile" class="btn-edit-profile" @click="openEdit('profile')">
                 <svg viewBox="0 0 20 20" fill="currentColor"><path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z"/></svg>
                 Modifier le profil
               </button>
@@ -44,7 +44,7 @@
 
     <!-- Tabs -->
     <div class="user-tabs">
-      <button v-for="tab in tabs" :key="tab.id" class="user-tab" :class="{ 'user-tab--active': activeTab === tab.id }" @click="activeTab = tab.id">
+      <button v-for="tab in visibleTabs" :key="tab.id" class="user-tab" :class="{ 'user-tab--active': activeTab === tab.id }" @click="switchTab(tab.id)">
         {{ tab.label }}
         <span v-if="tab.id === 'questions'" style="margin-left:4px;opacity:.6;font-size:.75rem">({{ user.questions_count }})</span>
         <span v-if="tab.id === 'answers'" style="margin-left:4px;opacity:.6;font-size:.75rem">({{ user.answers_count }})</span>
@@ -53,52 +53,113 @@
 
     <!-- Questions tab -->
     <div v-if="activeTab === 'questions'">
-      <div v-if="questions.length === 0" class="empty-state empty-state--sm"><p>Aucune question posée pour l'instant.</p></div>
-      <div v-else class="question-list">
-        <article v-for="q in questions" :key="q.id" class="question-card">
-          <div class="question-card-stats">
-            <div class="stat"><span class="stat-value">{{ q.votes_count }}</span><span class="stat-label">votes</span></div>
-            <div class="stat" :class="{ 'stat--accepted': q.accepted_answer_id, 'stat--answered': q.answers_count > 0 && !q.accepted_answer_id }">
-              <span class="stat-value">{{ q.answers_count }}</span><span class="stat-label">rép.</span>
+      <div v-if="tabLoading" class="loading-page" style="min-height:120px"><div class="spinner"></div></div>
+      <template v-else>
+        <div v-if="questions.length === 0" class="empty-state empty-state--sm"><p>Aucune question posée pour l'instant.</p></div>
+        <div v-else class="question-list">
+          <article v-for="q in questions" :key="q.id" class="question-card">
+            <div class="question-card-stats">
+              <div class="stat"><span class="stat-value">{{ q.votes_count }}</span><span class="stat-label">votes</span></div>
+              <div class="stat" :class="{ 'stat--accepted': q.accepted_answer_id, 'stat--answered': q.answers_count > 0 && !q.accepted_answer_id }">
+                <span class="stat-value">{{ q.answers_count }}</span><span class="stat-label">rép.</span>
+              </div>
             </div>
-          </div>
-          <div class="question-card-body">
-            <RouterLink :to="`/questions/${q.slug}`" class="question-title">{{ q.title }}</RouterLink>
-            <div class="tags" style="margin-top:8px">
-              <span v-for="tag in q.tags" :key="tag.id" class="tag-pill" :style="{ '--tag-color': tag.color }">{{ tag.name }}</span>
+            <div class="question-card-body">
+              <RouterLink :to="`/questions/${q.slug}`" class="question-title">{{ q.title }}</RouterLink>
+              <div class="tags" style="margin-top:8px">
+                <span v-for="tag in q.tags" :key="tag.id" class="tag-pill" :style="{ '--tag-color': tag.color }">{{ tag.name }}</span>
+              </div>
             </div>
-          </div>
-        </article>
-      </div>
+          </article>
+        </div>
+        <div v-if="qMeta.last_page > 1" class="pagination" style="margin-top:16px">
+          <button class="page-btn" :disabled="qMeta.current_page <= 1" @click="loadQuestions(qMeta.current_page - 1)">
+            <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+          </button>
+          <span class="page-info">{{ qMeta.current_page }} / {{ qMeta.last_page }}</span>
+          <button class="page-btn" :disabled="qMeta.current_page >= qMeta.last_page" @click="loadQuestions(qMeta.current_page + 1)">
+            <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/></svg>
+          </button>
+        </div>
+      </template>
     </div>
 
     <!-- Answers tab -->
     <div v-if="activeTab === 'answers'">
-      <div v-if="answers.length === 0" class="empty-state empty-state--sm"><p>Aucune réponse postée pour l'instant.</p></div>
-      <div v-else class="answers-list">
-        <article v-for="a in answers" :key="a.id" class="answer-preview-card" :class="{ 'answer-preview-card--accepted': a.is_accepted }">
-          <div class="answer-preview-votes">{{ a.votes_count }}</div>
-          <div style="flex:1;min-width:0">
-            <RouterLink :to="`/questions/${a.question?.slug}`" class="answer-preview-q">{{ a.question?.title }}</RouterLink>
-            <p class="answer-preview-excerpt">{{ a.body?.replace(/[#*`]/g, '').slice(0, 140) }}…</p>
-          </div>
-        </article>
-      </div>
+      <div v-if="tabLoading" class="loading-page" style="min-height:120px"><div class="spinner"></div></div>
+      <template v-else>
+        <div v-if="answers.length === 0" class="empty-state empty-state--sm"><p>Aucune réponse postée pour l'instant.</p></div>
+        <div v-else class="answers-list">
+          <article v-for="a in answers" :key="a.id" class="answer-preview-card" :class="{ 'answer-preview-card--accepted': a.is_accepted }">
+            <div class="answer-preview-votes">{{ a.votes_count }}</div>
+            <div style="flex:1;min-width:0">
+              <RouterLink :to="`/questions/${a.question?.slug}`" class="answer-preview-q">{{ a.question?.title }}</RouterLink>
+              <p class="answer-preview-excerpt">{{ a.body?.replace(/[#*`]/g, '').slice(0, 140) }}…</p>
+            </div>
+          </article>
+        </div>
+        <div v-if="aMeta.last_page > 1" class="pagination" style="margin-top:16px">
+          <button class="page-btn" :disabled="aMeta.current_page <= 1" @click="loadAnswers(aMeta.current_page - 1)">
+            <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+          </button>
+          <span class="page-info">{{ aMeta.current_page }} / {{ aMeta.last_page }}</span>
+          <button class="page-btn" :disabled="aMeta.current_page >= aMeta.last_page" @click="loadAnswers(aMeta.current_page + 1)">
+            <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/></svg>
+          </button>
+        </div>
+      </template>
     </div>
 
-    <!-- Edit profile modal -->
+    <!-- Bookmarks tab -->
+    <div v-if="activeTab === 'bookmarks'">
+      <div v-if="tabLoading" class="loading-page" style="min-height:120px"><div class="spinner"></div></div>
+      <template v-else>
+        <div v-if="bookmarks.length === 0" class="empty-state empty-state--sm"><p>Aucune question sauvegardée.</p></div>
+        <div v-else class="question-list">
+          <article v-for="q in bookmarks" :key="q.id" class="question-card">
+            <div class="question-card-stats">
+              <div class="stat"><span class="stat-value">{{ q.votes_count }}</span><span class="stat-label">votes</span></div>
+              <div class="stat" :class="{ 'stat--accepted': q.accepted_answer_id, 'stat--answered': q.answers_count > 0 }">
+                <span class="stat-value">{{ q.answers_count }}</span><span class="stat-label">rép.</span>
+              </div>
+            </div>
+            <div class="question-card-body">
+              <RouterLink :to="`/questions/${q.slug}`" class="question-title">{{ q.title }}</RouterLink>
+              <div class="tags" style="margin-top:8px">
+                <span v-for="tag in q.tags" :key="tag.id" class="tag-pill" :style="{ '--tag-color': tag.color }">{{ tag.name }}</span>
+              </div>
+            </div>
+          </article>
+        </div>
+        <div v-if="bMeta.last_page > 1" class="pagination" style="margin-top:16px">
+          <button class="page-btn" :disabled="bMeta.current_page <= 1" @click="loadBookmarks(bMeta.current_page - 1)">
+            <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+          </button>
+          <span class="page-info">{{ bMeta.current_page }} / {{ bMeta.last_page }}</span>
+          <button class="page-btn" :disabled="bMeta.current_page >= bMeta.last_page" @click="loadBookmarks(bMeta.current_page + 1)">
+            <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/></svg>
+          </button>
+        </div>
+      </template>
+    </div>
+
+    <!-- Edit modal -->
     <Teleport to="body">
       <Transition name="modal">
         <div v-if="showEdit" class="modal-backdrop" @click.self="showEdit = false">
           <div class="modal-box modal-box--wide">
             <div class="modal-edit-header">
-              <h2 class="modal-edit-title">Modifier le profil</h2>
+              <div class="modal-edit-tabs">
+                <button class="modal-edit-tab" :class="{ 'modal-edit-tab--active': editTab === 'profile' }" @click="editTab = 'profile'">Profil</button>
+                <button class="modal-edit-tab" :class="{ 'modal-edit-tab--active': editTab === 'password' }" @click="editTab = 'password'">Mot de passe</button>
+              </div>
               <button class="modal-close-btn" @click="showEdit = false">
                 <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
               </button>
             </div>
 
-            <form @submit.prevent="saveProfile" class="modal-edit-form">
+            <!-- Profile form -->
+            <form v-if="editTab === 'profile'" @submit.prevent="saveProfile" class="modal-edit-form">
               <div class="form-row">
                 <div class="form-group">
                   <label class="form-label">Nom complet</label>
@@ -111,13 +172,11 @@
                   <span v-if="editErrors.username" class="form-error">{{ editErrors.username }}</span>
                 </div>
               </div>
-
               <div class="form-group">
                 <label class="form-label">Bio</label>
                 <textarea v-model="editForm.bio" class="form-textarea" rows="3" maxlength="500" placeholder="Parlez-nous de vous..."></textarea>
-                <span class="form-counter" style="text-align:right">{{ (editForm.bio || '').length }}/500</span>
+                <span class="form-counter" style="text-align:right">{{ (editForm.bio||'').length }}/500</span>
               </div>
-
               <div class="form-row">
                 <div class="form-group">
                   <label class="form-label">Localisation</label>
@@ -129,14 +188,40 @@
                   <span v-if="editErrors.website" class="form-error">{{ editErrors.website }}</span>
                 </div>
               </div>
-
               <div v-if="editErrors.global" class="alert-error">{{ editErrors.global }}</div>
-
               <div class="modal-actions" style="margin-top:8px">
                 <button type="button" class="modal-btn modal-btn--cancel" @click="showEdit = false">Annuler</button>
                 <button type="submit" class="modal-btn modal-btn--info" :disabled="editSaving">
                   <span v-if="editSaving" class="spinner-sm"></span>
                   <span v-else>Enregistrer</span>
+                </button>
+              </div>
+            </form>
+
+            <!-- Password form -->
+            <form v-else @submit.prevent="savePassword" class="modal-edit-form">
+              <div class="form-group">
+                <label class="form-label">Mot de passe actuel</label>
+                <input v-model="pwdForm.current_password" type="password" class="form-input" :class="{ 'form-input--error': pwdErrors.current_password }" autocomplete="current-password" />
+                <span v-if="pwdErrors.current_password" class="form-error">{{ pwdErrors.current_password }}</span>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">Nouveau mot de passe</label>
+                  <input v-model="pwdForm.password" type="password" class="form-input" :class="{ 'form-input--error': pwdErrors.password }" placeholder="Min. 8 caractères" autocomplete="new-password" />
+                  <span v-if="pwdErrors.password" class="form-error">{{ pwdErrors.password }}</span>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Confirmation</label>
+                  <input v-model="pwdForm.password_confirmation" type="password" class="form-input" placeholder="Répétez" autocomplete="new-password" />
+                </div>
+              </div>
+              <div v-if="pwdErrors.global" class="alert-error">{{ pwdErrors.global }}</div>
+              <div class="modal-actions" style="margin-top:8px">
+                <button type="button" class="modal-btn modal-btn--cancel" @click="showEdit = false">Annuler</button>
+                <button type="submit" class="modal-btn modal-btn--info" :disabled="pwdSaving">
+                  <span v-if="pwdSaving" class="spinner-sm"></span>
+                  <span v-else>Mettre à jour</span>
                 </button>
               </div>
             </form>
@@ -155,44 +240,87 @@ import { useAuthStore } from '../stores/auth'
 import { useNotificationsStore } from '../stores/notifications'
 import api from '../api'
 
-const route = useRoute()
+const route  = useRoute()
 const router = useRouter()
-const auth = useAuthStore()
+const auth   = useAuthStore()
 const notify = useNotificationsStore()
 
-const user = ref(null)
+const user      = ref(null)
 const questions = ref([])
-const answers = ref([])
-const loading = ref(true)
+const answers   = ref([])
+const bookmarks = ref([])
+const loading   = ref(true)
+const tabLoading = ref(false)
 const activeTab = ref('questions')
+
+const qMeta = ref({ current_page: 1, last_page: 1 })
+const aMeta = ref({ current_page: 1, last_page: 1 })
+const bMeta = ref({ current_page: 1, last_page: 1 })
+
+const isOwnProfile = computed(() => auth.user?.username === route.params.username)
 
 const tabs = [
   { id: 'questions', label: 'Questions' },
   { id: 'answers',   label: 'Réponses'  },
+  { id: 'bookmarks', label: 'Sauvegardées', ownOnly: true },
 ]
+const visibleTabs = computed(() => tabs.filter(t => !t.ownOnly || isOwnProfile.value))
 
-const isOwnProfile = computed(() => auth.user?.username === route.params.username)
+const joinedDate = computed(() =>
+  user.value ? new Date(user.value.created_at).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : ''
+)
 
-const joinedDate = computed(() => {
-  if (!user.value) return ''
-  return new Date(user.value.created_at).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
-})
+async function loadQuestions(page = 1) {
+  tabLoading.value = true
+  const { data } = await api.get(`/users/${route.params.username}/questions`, { params: { page } })
+  questions.value = data.data
+  qMeta.value     = data.meta
+  tabLoading.value = false
+}
 
-// Edit profile
-const showEdit = ref(false)
+async function loadAnswers(page = 1) {
+  tabLoading.value = true
+  const { data } = await api.get(`/users/${route.params.username}/answers`, { params: { page } })
+  answers.value = data.data
+  aMeta.value   = data.meta
+  tabLoading.value = false
+}
+
+async function loadBookmarks(page = 1) {
+  tabLoading.value = true
+  const { data } = await api.get('/me/bookmarks', { params: { page } })
+  bookmarks.value = data.data
+  bMeta.value     = data.meta
+  tabLoading.value = false
+}
+
+async function switchTab(id) {
+  activeTab.value = id
+  if (id === 'questions' && questions.value.length === 0) await loadQuestions()
+  if (id === 'answers'   && answers.value.length === 0)   await loadAnswers()
+  if (id === 'bookmarks' && bookmarks.value.length === 0) await loadBookmarks()
+}
+
+// Edit modal
+const showEdit   = ref(false)
+const editTab    = ref('profile')
 const editSaving = ref(false)
 const editErrors = reactive({})
-const editForm = reactive({ name: '', username: '', bio: '', location: '', website: '' })
+const editForm   = reactive({ name: '', username: '', bio: '', location: '', website: '' })
 
-function openEdit() {
+const pwdSaving = ref(false)
+const pwdErrors = reactive({})
+const pwdForm   = reactive({ current_password: '', password: '', password_confirmation: '' })
+
+function openEdit(tab = 'profile') {
+  editTab.value = tab
   Object.assign(editForm, {
-    name: user.value.name || '',
-    username: user.value.username || '',
-    bio: user.value.bio || '',
-    location: user.value.location || '',
-    website: user.value.website || '',
+    name: user.value.name || '', username: user.value.username || '',
+    bio: user.value.bio || '', location: user.value.location || '', website: user.value.website || '',
   })
   Object.keys(editErrors).forEach(k => delete editErrors[k])
+  Object.assign(pwdForm, { current_password: '', password: '', password_confirmation: '' })
+  Object.keys(pwdErrors).forEach(k => delete pwdErrors[k])
   showEdit.value = true
 }
 
@@ -201,42 +329,48 @@ async function saveProfile() {
   editSaving.value = true
   try {
     const { data } = await api.put('/me', {
-      name:     editForm.name,
-      username: editForm.username,
-      bio:      editForm.bio || null,
-      location: editForm.location || null,
-      website:  editForm.website || null,
+      name: editForm.name, username: editForm.username,
+      bio: editForm.bio || null, location: editForm.location || null, website: editForm.website || null,
     })
     user.value = { ...user.value, ...data }
-    auth.user = { ...auth.user, ...data }
+    auth.user  = { ...auth.user,  ...data }
     showEdit.value = false
-    notify.add('Profil mis à jour avec succès.')
-    if (data.username !== route.params.username) {
-      router.replace(`/users/${data.username}`)
-    }
+    notify.add('Profil mis à jour.')
+    if (data.username !== route.params.username) router.replace(`/users/${data.username}`)
   } catch (e) {
     const errs = e.response?.data?.errors
     if (errs) Object.keys(errs).forEach(k => { editErrors[k] = errs[k][0] })
     else editErrors.global = e.response?.data?.message || 'Une erreur est survenue.'
-  } finally {
-    editSaving.value = false
-  }
+  } finally { editSaving.value = false }
+}
+
+async function savePassword() {
+  Object.keys(pwdErrors).forEach(k => delete pwdErrors[k])
+  pwdSaving.value = true
+  try {
+    await api.put('/me/password', pwdForm)
+    showEdit.value = false
+    notify.add('Mot de passe mis à jour.')
+    Object.assign(pwdForm, { current_password: '', password: '', password_confirmation: '' })
+  } catch (e) {
+    const errs = e.response?.data?.errors
+    if (errs) Object.keys(errs).forEach(k => { pwdErrors[k] = errs[k][0] })
+    else pwdErrors.global = e.response?.data?.message || 'Une erreur est survenue.'
+  } finally { pwdSaving.value = false }
 }
 
 async function fetchUser() {
   loading.value = true
   try {
-    const [userRes, qRes, aRes] = await Promise.all([
-      api.get(`/users/${route.params.username}`),
-      api.get(`/users/${route.params.username}/questions`),
-      api.get(`/users/${route.params.username}/answers`),
-    ])
-    user.value = userRes.data
-    questions.value = qRes.data.data
-    answers.value = aRes.data.data
+    const { data } = await api.get(`/users/${route.params.username}`)
+    user.value = data
+    await loadQuestions()
   } finally { loading.value = false }
 }
 
 onMounted(fetchUser)
-watch(() => route.params.username, fetchUser)
+watch(() => route.params.username, () => {
+  questions.value = []; answers.value = []; bookmarks.value = []
+  fetchUser()
+})
 </script>

@@ -51,6 +51,22 @@ class UserController extends Controller
         ]);
     }
 
+    public function changePassword(Request $request)
+    {
+        $data = $request->validate([
+            'current_password' => 'required|string',
+            'password'         => 'required|string|min:8|confirmed',
+        ]);
+
+        if (!\Hash::check($data['current_password'], $request->user()->password)) {
+            return response()->json(['errors' => ['current_password' => ['Mot de passe actuel incorrect.']]], 422);
+        }
+
+        $request->user()->update(['password' => \Hash::make($data['password'])]);
+
+        return response()->json(['message' => 'Mot de passe mis à jour.']);
+    }
+
     public function update(Request $request)
     {
         $user = $request->user();

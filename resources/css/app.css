@@ -2562,3 +2562,150 @@ input, textarea, select { font-family: inherit; }
 
 .fade-quick-enter-active, .fade-quick-leave-active { transition: opacity .15s; }
 .fade-quick-enter-from, .fade-quick-leave-to { opacity: 0; }
+
+/* ═══════════════════════════════════════════════════════════════
+   QUESTION PAGE LAYOUT (with related sidebar)
+═══════════════════════════════════════════════════════════════ */
+.page-question-layout {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+}
+.page-question-layout .page-question { flex: 1; min-width: 0; }
+
+.related-sidebar { width: 260px; flex-shrink: 0; position: sticky; top: calc(var(--navbar-h) + 24px); }
+
+.related-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.related-title {
+  font-size: .8rem;
+  font-weight: 700;
+  color: var(--txt-muted);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  margin-bottom: 12px;
+}
+
+.related-list { display: flex; flex-direction: column; gap: 10px; }
+
+.related-item {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: .8rem;
+  color: var(--txt-body);
+  transition: color .15s;
+}
+.related-item:hover { color: var(--brand); }
+
+.related-votes {
+  flex-shrink: 0;
+  min-width: 28px;
+  padding: 2px 6px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-soft);
+  font-size: .72rem;
+  font-weight: 600;
+  color: var(--txt-muted);
+  text-align: center;
+}
+.related-votes--accepted { background: #ecfdf5; color: #059669; border-color: #a7f3d0; }
+
+.related-q-title { line-height: 1.4; flex: 1; }
+
+/* ═══════════════════════════════════════════════════════════════
+   ANSWER SORT + TABS
+═══════════════════════════════════════════════════════════════ */
+.answers-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.answer-sort { display: flex; gap: 4px; }
+
+.answer-sort-btn {
+  padding: 5px 12px;
+  font-size: .78rem;
+  font-weight: 500;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--txt-muted);
+  cursor: pointer;
+  transition: all .15s;
+}
+.answer-sort-btn:hover { background: var(--bg-hover); color: var(--brand); }
+.answer-sort-btn--active { background: var(--brand-light); color: var(--brand); border-color: rgba(79,70,229,.3); font-weight: 600; }
+
+.answer-tabs {
+  display: flex;
+  gap: 2px;
+  border-bottom: 2px solid var(--border-soft);
+  margin-bottom: 8px;
+}
+
+.answer-tab {
+  padding: 8px 16px;
+  font-size: .85rem;
+  font-weight: 500;
+  color: var(--txt-muted);
+  background: none;
+  border: none;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -2px;
+  transition: all .15s;
+}
+.answer-tab:hover { color: var(--brand); }
+.answer-tab--active { color: var(--brand); border-bottom-color: var(--brand); font-weight: 600; }
+.answer-tab:disabled { opacity: .4; cursor: not-allowed; }
+
+/* ═══════════════════════════════════════════════════════════════
+   BOOKMARK BUTTON
+═══════════════════════════════════════════════════════════════ */
+.action-link--bookmarked { color: var(--brand) !important; }
+
+/* ═══════════════════════════════════════════════════════════════
+   PROFILE MODAL EDIT TABS
+═══════════════════════════════════════════════════════════════ */
+.modal-edit-tabs {
+  display: flex;
+  gap: 4px;
+  background: var(--bg-subtle);
+  border-radius: var(--radius-sm);
+  padding: 3px;
+}
+
+.modal-edit-tab {
+  padding: 5px 14px;
+  font-size: .8rem;
+  font-weight: 500;
+  border-radius: var(--radius-xs);
+  border: none;
+  background: none;
+  color: var(--txt-muted);
+  cursor: pointer;
+  transition: all .15s;
+}
+.modal-edit-tab--active {
+  background: var(--bg-surface);
+  color: var(--txt-primary);
+  font-weight: 600;
+  box-shadow: var(--shadow-xs);
+}
+
+@media (max-width: 900px) {
+  .page-question-layout { flex-direction: column; }
+  .related-sidebar { width: 100%; position: static; }
+}
