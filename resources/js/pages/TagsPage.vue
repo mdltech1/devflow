@@ -37,7 +37,7 @@
       <RouterLink
         v-for="tag in tags"
         :key="tag.id"
-        :to="`/?tag=${tag.slug}`"
+        :to="`/tags/${tag.slug}`"
         class="tag-card"
       >
         <div

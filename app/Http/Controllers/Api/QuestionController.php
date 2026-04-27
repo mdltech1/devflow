@@ -125,7 +125,11 @@ class QuestionController extends Controller
     public function destroy(Question $question)
     {
         $this->authorize('delete', $question);
+
+        $tagIds = $question->tags()->pluck('tags.id');
         $question->delete();
+        Tag::whereIn('id', $tagIds)->where('questions_count', '>', 0)->decrement('questions_count');
+
         return response()->json(null, 204);
     }
 
