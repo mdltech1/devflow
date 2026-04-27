@@ -2286,3 +2286,22 @@ input, textarea, select { font-family: inherit; }
 .modal-enter-active .modal-box, .modal-leave-active .modal-box { transition: transform .2s cubic-bezier(.34,1.56,.64,1), opacity .2s ease; }
 .modal-enter-from, .modal-leave-to { opacity: 0; }
 .modal-enter-from .modal-box, .modal-leave-to .modal-box { transform: scale(.92) translateY(8px); opacity: 0; }
+
+.answer-form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.answer-char-count {
+  font-size: .8rem;
+  color: var(--txt-faint);
+  transition: color .2s;
+}
+
+.answer-char-count--ok {
+  color: #10b981;
+  font-weight: 500;
+}

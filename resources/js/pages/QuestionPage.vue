@@ -99,10 +99,13 @@
         <textarea
           v-model="answerBody"
           class="answer-textarea"
-          placeholder="Rédigez votre réponse en Markdown... (minimum 30 caractères)"
+          placeholder="Rédigez votre réponse en Markdown..."
           rows="10"
         ></textarea>
-        <div class="form-actions">
+        <div class="answer-form-footer">
+          <span class="answer-char-count" :class="{ 'answer-char-count--ok': answerBody.length >= 30 }">
+            {{ answerBody.length }}/30 caractères minimum
+          </span>
           <button type="submit" class="btn-primary" :disabled="submitting || answerBody.length < 30">
             <span v-if="submitting" class="spinner-sm"></span>
             Publier votre réponse
