@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Answer;
 use App\Models\Question;
+use App\Services\BadgeService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -25,6 +26,8 @@ class AnswerController extends Controller
             $question->increment('answers_count');
             return $answer;
         });
+
+        app(BadgeService::class)->checkAndAwardForAnswer($request->user());
 
         return response()->json($this->answerResource($answer->load('user')), 201);
     }
@@ -64,6 +67,8 @@ class AnswerController extends Controller
             $answer->update(['is_accepted' => true]);
             $question->update(['accepted_answer_id' => $answer->id]);
         });
+
+        app(BadgeService::class)->checkAndAwardForAcceptedAnswer($answer->user);
 
         return response()->json(['message' => 'Réponse acceptée.']);
     }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Question;
 use App\Models\Tag;
+use App\Services\BadgeService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -77,6 +78,8 @@ class QuestionController extends Controller
             return $question;
         });
 
+        app(BadgeService::class)->checkAndAwardForQuestion($request->user());
+
         return response()->json($this->questionResource($question->load(['user', 'tags'])), 201);
     }
 
@@ -87,6 +90,8 @@ class QuestionController extends Controller
             ->firstOrFail();
 
         $question->increment('views');
+
+        app(BadgeService::class)->checkAndAwardForViews($question->user, $question);
 
         return response()->json($this->questionResource($question));
     }

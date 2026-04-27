@@ -2709,3 +2709,269 @@ input, textarea, select { font-family: inherit; }
   .page-question-layout { flex-direction: column; }
   .related-sidebar { width: 100%; position: static; }
 }
+
+/* ───── User badges hero ───── */
+.user-badges-hero {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.user-badge-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: .75rem;
+  font-weight: 600;
+  cursor: default;
+  border: 1.5px solid transparent;
+}
+.user-badge-pill--bronze {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #fde68a;
+}
+.user-badge-pill--silver {
+  background: #f1f5f9;
+  color: #475569;
+  border-color: #cbd5e1;
+}
+.user-badge-pill--gold {
+  background: #fffbeb;
+  color: #78350f;
+  border-color: #fcd34d;
+}
+.dark .user-badge-pill--bronze { background: #451a03; color: #fde68a; border-color: #92400e; }
+.dark .user-badge-pill--silver { background: #1e293b; color: #94a3b8; border-color: #334155; }
+.dark .user-badge-pill--gold   { background: #3d1a00; color: #fcd34d; border-color: #78350f; }
+.user-badge-icon { font-size: .875rem; }
+
+/* ───── Report Button ───── */
+.report-btn-wrapper { display: inline-block; position: relative; }
+.report-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  font-size: .75rem;
+  color: var(--txt-muted);
+  background: none;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: color .15s, background .15s;
+}
+.report-trigger-btn svg { width: 13px; height: 13px; }
+.report-trigger-btn:hover { color: #ef4444; background: #fef2f2; }
+.dark .report-trigger-btn:hover { background: #2d1a1a; }
+
+.report-dropdown {
+  position: absolute;
+  z-index: 9999;
+  width: 290px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+.report-dropdown-header {
+  padding: 12px 14px 8px;
+  font-size: .8rem;
+  font-weight: 600;
+  color: var(--txt-secondary);
+  border-bottom: 1px solid var(--border);
+}
+.report-reason-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px 0;
+}
+.report-reason-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 7px 14px;
+  font-size: .8rem;
+  color: var(--txt-primary);
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: background .12s;
+}
+.report-reason-btn:hover { background: var(--bg-hover); }
+.report-reason-btn--selected { background: #eef2ff; color: var(--color-primary); font-weight: 600; }
+.dark .report-reason-btn--selected { background: #1e1b4b; }
+.report-details-row { padding: 0 10px 8px; }
+.report-details-input {
+  width: 100%;
+  resize: vertical;
+  padding: 7px 10px;
+  font-size: .78rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-main);
+  color: var(--txt-primary);
+  box-sizing: border-box;
+}
+.report-error {
+  margin: 0 10px 6px;
+  font-size: .75rem;
+  color: #ef4444;
+}
+.report-dropdown-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+}
+.report-cancel-btn {
+  padding: 5px 12px;
+  font-size: .78rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: none;
+  color: var(--txt-secondary);
+  cursor: pointer;
+}
+.report-cancel-btn:hover { background: var(--bg-hover); }
+.report-submit-btn {
+  padding: 5px 14px;
+  font-size: .78rem;
+  border-radius: 6px;
+  background: #ef4444;
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background .15s;
+}
+.report-submit-btn:hover:not(:disabled) { background: #dc2626; }
+.report-submit-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+.dropdown-enter-active, .dropdown-leave-active { transition: opacity .12s, transform .12s; }
+.dropdown-enter-from, .dropdown-leave-to { opacity: 0; transform: translateY(-4px); }
+
+/* ───── Admin Reports Page ───── */
+.admin-page {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+.admin-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.admin-title {
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--txt-primary);
+}
+.admin-filters { display: flex; gap: 6px; flex-wrap: wrap; }
+.admin-filter-btn {
+  padding: 5px 14px;
+  font-size: .78rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  color: var(--txt-secondary);
+  cursor: pointer;
+  transition: all .15s;
+}
+.admin-filter-btn:hover { background: var(--bg-hover); }
+.admin-filter-btn--active {
+  background: var(--color-primary);
+  color: #fff;
+  border-color: var(--color-primary);
+}
+
+.admin-report-list { display: flex; flex-direction: column; gap: 12px; }
+.admin-report-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  transition: border-color .15s;
+}
+.admin-report-card--reviewed { opacity: .65; }
+.admin-report-card--dismissed { opacity: .5; }
+
+.admin-report-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  font-size: .75rem;
+}
+.admin-report-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: .65rem;
+  letter-spacing: .04em;
+}
+.admin-report-badge--pending   { background: #fef3c7; color: #92400e; }
+.admin-report-badge--reviewed  { background: #d1fae5; color: #065f46; }
+.admin-report-badge--dismissed { background: #f1f5f9; color: #64748b; }
+.dark .admin-report-badge--pending   { background: #451a03; color: #fde68a; }
+.dark .admin-report-badge--reviewed  { background: #052e16; color: #6ee7b7; }
+.dark .admin-report-badge--dismissed { background: #1e293b; color: #94a3b8; }
+
+.admin-report-type   { font-weight: 600; color: var(--color-primary); }
+.admin-report-reason { color: var(--txt-secondary); }
+.admin-report-date   { color: var(--txt-muted); margin-left: auto; }
+
+.admin-report-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.admin-report-reporter { font-size: .8rem; color: var(--txt-secondary); }
+.admin-report-details  { font-size: .8rem; color: var(--txt-muted); font-style: italic; margin: 0; }
+.admin-report-preview  { font-size: .82rem; }
+.admin-report-link { color: var(--color-primary); font-weight: 500; text-decoration: none; }
+.admin-report-link:hover { text-decoration: underline; }
+.admin-report-excerpt { color: var(--txt-secondary); }
+
+.admin-report-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.admin-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  font-size: .75rem;
+  font-weight: 600;
+  border-radius: 6px;
+  border: 1.5px solid;
+  cursor: pointer;
+  transition: all .15s;
+}
+.admin-action-btn svg { width: 13px; height: 13px; }
+.admin-action-btn:disabled { opacity: .5; cursor: not-allowed; }
+.admin-action-btn--review {
+  background: #d1fae5;
+  color: #065f46;
+  border-color: #6ee7b7;
+}
+.admin-action-btn--review:hover:not(:disabled) { background: #a7f3d0; }
+.dark .admin-action-btn--review { background: #052e16; color: #6ee7b7; border-color: #065f46; }
+.admin-action-btn--dismiss {
+  background: none;
+  color: var(--txt-muted);
+  border-color: var(--border);
+}
+.admin-action-btn--dismiss:hover:not(:disabled) { background: var(--bg-hover); color: var(--txt-secondary); }
+

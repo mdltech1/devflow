@@ -43,6 +43,7 @@
                 <svg viewBox="0 0 20 20" :fill="isBookmarked ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.5" style="width:14px;height:14px"><path d="M5 4a2 2 0 012-2h6a2 2 0 012 2v14l-5-2.5L5 18V4z"/></svg>
                 {{ isBookmarked ? 'Sauvegardée' : 'Sauvegarder' }}
               </button>
+              <ReportButton v-if="auth.isAuthenticated && auth.user?.id !== question.user?.id" type="question" :id="question.id" />
               <button v-if="auth.user?.id === question.user?.id" class="action-link" @click="startEditQuestion">Modifier</button>
               <button v-if="auth.user?.id === question.user?.id" class="action-link action-link--danger" @click="deleteQuestion">Supprimer</button>
             </div>
@@ -133,6 +134,7 @@
             <div class="post-footer">
               <div class="post-actions">
                 <button v-if="auth.user?.id === question.user?.id && !question.accepted_answer_id" class="action-link action-link--accept" @click="acceptAnswer(answer)">✓ Accepter</button>
+                <ReportButton v-if="auth.isAuthenticated && auth.user?.id !== answer.user?.id" type="answer" :id="answer.id" />
                 <button v-if="auth.user?.id === answer.user?.id" class="action-link" @click="startEditAnswer(answer)">Modifier</button>
                 <button v-if="auth.user?.id === answer.user?.id" class="action-link action-link--danger" @click="deleteAnswer(answer)">Supprimer</button>
               </div>
@@ -226,6 +228,7 @@ import VoteWidget from '../components/VoteWidget.vue'
 import MarkdownRenderer from '../components/MarkdownRenderer.vue'
 import CommentList from '../components/CommentList.vue'
 import ConfirmModal from '../components/ConfirmModal.vue'
+import ReportButton from '../components/ReportButton.vue'
 import api from '../api'
 
 const route  = useRoute()

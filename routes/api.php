@@ -8,6 +8,8 @@ use App\Http\Controllers\Api\TagController;
 use App\Http\Controllers\Api\CommentController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\BookmarkController;
+use App\Http\Controllers\Api\BadgeController;
+use App\Http\Controllers\Api\ReportController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -35,6 +37,8 @@ Route::middleware('throttle:api')->group(function () {
     Route::get('/users/{username}',           [UserController::class, 'show']);
     Route::get('/users/{username}/questions', [UserController::class, 'questions']);
     Route::get('/users/{username}/answers',   [UserController::class, 'answers']);
+    Route::get('/users/{user}/badges',        [BadgeController::class, 'userBadges']);
+    Route::get('/badges',                     [BadgeController::class, 'index']);
 });
 
 // Authenticated
@@ -64,5 +68,15 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::middleware('throttle:votes')->group(function () {
         Route::post('/questions/{question}/vote', [VoteController::class, 'voteQuestion']);
         Route::post('/answers/{answer}/vote',     [VoteController::class, 'voteAnswer']);
+    });
+
+    Route::middleware('throttle:write')->group(function () {
+        Route::post('/questions/{question}/report', [ReportController::class, 'storeForQuestion']);
+        Route::post('/answers/{answer}/report',     [ReportController::class, 'storeForAnswer']);
+    });
+
+    Route::middleware(\App\Http\Middleware\EnsureUserIsAdmin::class)->group(function () {
+        Route::get('/admin/reports',              [ReportController::class, 'index']);
+        Route::put('/admin/reports/{report}',     [ReportController::class, 'update']);
     });
 });

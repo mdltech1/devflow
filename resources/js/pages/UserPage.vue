@@ -38,6 +38,20 @@
             <div class="user-stat"><span class="user-stat-value">{{ user.questions_count }}</span><span class="user-stat-label">Questions</span></div>
             <div class="user-stat"><span class="user-stat-value">{{ user.answers_count }}</span><span class="user-stat-label">Réponses</span></div>
           </div>
+
+          <!-- Badges -->
+          <div v-if="userBadges.length > 0" class="user-badges-hero">
+            <span
+              v-for="badge in userBadges"
+              :key="badge.id"
+              class="user-badge-pill"
+              :class="`user-badge-pill--${badge.tier}`"
+              :title="badge.description"
+            >
+              <span class="user-badge-icon">{{ badge.icon }}</span>
+              {{ badge.name }}
+            </span>
+          </div>
         </div>
       </div>
     </div>
@@ -245,13 +259,14 @@ const router = useRouter()
 const auth   = useAuthStore()
 const notify = useNotificationsStore()
 
-const user      = ref(null)
-const questions = ref([])
-const answers   = ref([])
-const bookmarks = ref([])
-const loading   = ref(true)
+const user       = ref(null)
+const userBadges = ref([])
+const questions  = ref([])
+const answers    = ref([])
+const bookmarks  = ref([])
+const loading    = ref(true)
 const tabLoading = ref(false)
-const activeTab = ref('questions')
+const activeTab  = ref('questions')
 
 const qMeta = ref({ current_page: 1, last_page: 1 })
 const aMeta = ref({ current_page: 1, last_page: 1 })
@@ -364,7 +379,10 @@ async function fetchUser() {
   try {
     const { data } = await api.get(`/users/${route.params.username}`)
     user.value = data
-    await loadQuestions()
+    await Promise.all([
+      loadQuestions(),
+      api.get(`/users/${data.id}/badges`).then(r => { userBadges.value = r.data }),
+    ])
   } finally { loading.value = false }
 }
 

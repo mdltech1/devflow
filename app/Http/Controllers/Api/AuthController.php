@@ -74,6 +74,7 @@ class AuthController extends Controller
             'location'   => $user->location,
             'website'    => $user->website,
             'reputation' => $user->reputation,
+            'is_admin'   => (bool) $user->is_admin,
             'created_at' => $user->created_at,
         ];
     }

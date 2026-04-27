@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Answer;
 use App\Models\Question;
 use App\Models\Vote;
+use App\Services\BadgeService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -71,6 +72,10 @@ class VoteController extends Controller
         });
 
         $votable->refresh();
+
+        if ($value === 1) {
+            app(BadgeService::class)->checkAndAwardForVote($votable->user, $votable, $value);
+        }
 
         $userVote = Vote::where([
             'user_id'      => $userId,

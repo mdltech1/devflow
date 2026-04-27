@@ -7,8 +7,9 @@ const routes = [
     { path: '/ask',         name: 'ask',      component: () => import('../pages/AskPage.vue'),      meta: { requiresAuth: true } },
     { path: '/tags',        name: 'tags',     component: () => import('../pages/TagsPage.vue') },
     { path: '/users/:username', name: 'user', component: () => import('../pages/UserPage.vue') },
-    { path: '/login',       name: 'login',    component: () => import('../pages/LoginPage.vue'),    meta: { guestOnly: true } },
+    { path: '/login',        name: 'login',    component: () => import('../pages/LoginPage.vue'),    meta: { guestOnly: true } },
     { path: '/register',    name: 'register', component: () => import('../pages/RegisterPage.vue'), meta: { guestOnly: true } },
+    { path: '/admin/reports', name: 'admin-reports', component: () => import('../pages/AdminReportsPage.vue'), meta: { requiresAuth: true } },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('../pages/NotFoundPage.vue') },
 ]
 

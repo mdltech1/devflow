@@ -14,7 +14,7 @@ class User extends Authenticatable
 
     protected $fillable = [
         'name', 'username', 'email', 'password',
-        'bio', 'avatar', 'location', 'website', 'reputation',
+        'bio', 'avatar', 'location', 'website', 'reputation', 'is_admin',
     ];
 
     protected $hidden = ['password', 'remember_token'];
@@ -45,6 +45,11 @@ class User extends Authenticatable
     public function comments()
     {
         return $this->hasMany(Comment::class);
+    }
+
+    public function badges()
+    {
+        return $this->belongsToMany(Badge::class, 'user_badges')->withTimestamps();
     }
 
     public function getAvatarUrlAttribute(): string

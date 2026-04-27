@@ -36,7 +36,7 @@ class UserController extends Controller
 
         return response()->json([
             'data' => $questions->items(),
-            'meta' => ['total' => $questions->total(), 'last_page' => $questions->lastPage()],
+            'meta' => ['total' => $questions->total(), 'last_page' => $questions->lastPage(), 'current_page' => $questions->currentPage()],
         ]);
     }
 
@@ -47,7 +47,7 @@ class UserController extends Controller
 
         return response()->json([
             'data' => $answers->items(),
-            'meta' => ['total' => $answers->total(), 'last_page' => $answers->lastPage()],
+            'meta' => ['total' => $answers->total(), 'last_page' => $answers->lastPage(), 'current_page' => $answers->currentPage()],
         ]);
     }
 
