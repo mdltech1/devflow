@@ -114,11 +114,36 @@
           </div>
           <div class="tips-body">
             <ul class="tips-list">
-              <li><span>📝</span><span><strong>Résumez</strong> votre problème en une phrase claire</span></li>
-              <li><span>🔍</span><span><strong>Décrivez</strong> ce que vous avez déjà essayé</span></li>
-              <li><span>💻</span><span><strong>Incluez</strong> du code si pertinent</span></li>
-              <li><span>🏷️</span><span><strong>Taguez</strong> avec les bonnes technologies</span></li>
-              <li><span>✅</span><span><strong>Vérifiez</strong> que la question n'existe pas déjà</span></li>
+              <li>
+                <span class="tip-icon">
+                  <svg viewBox="0 0 20 20" fill="currentColor"><path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z"/></svg>
+                </span>
+                <span><strong>Résumez</strong> votre problème en une phrase claire</span>
+              </li>
+              <li>
+                <span class="tip-icon">
+                  <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg>
+                </span>
+                <span><strong>Décrivez</strong> ce que vous avez déjà essayé</span>
+              </li>
+              <li>
+                <span class="tip-icon">
+                  <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M12.316 3.051a1 1 0 01.633 1.265l-4 12a1 1 0 11-1.898-.632l4-12a1 1 0 011.265-.633zM5.707 6.293a1 1 0 010 1.414L3.414 10l2.293 2.293a1 1 0 11-1.414 1.414l-3-3a1 1 0 010-1.414l3-3a1 1 0 011.414 0zm8.586 0a1 1 0 011.414 0l3 3a1 1 0 010 1.414l-3 3a1 1 0 11-1.414-1.414L16.586 10l-2.293-2.293a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+                </span>
+                <span><strong>Incluez</strong> du code si pertinent</span>
+              </li>
+              <li>
+                <span class="tip-icon">
+                  <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M17.707 9.293a1 1 0 010 1.414l-7 7a1 1 0 01-1.414 0l-7-7A.997.997 0 012 10V5a3 3 0 013-3h5c.256 0 .512.098.707.293l7 7zM5 6a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"/></svg>
+                </span>
+                <span><strong>Taguez</strong> avec les bonnes technologies</span>
+              </li>
+              <li>
+                <span class="tip-icon">
+                  <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+                </span>
+                <span><strong>Vérifiez</strong> que la question n'existe pas déjà</span>
+              </li>
             </ul>
           </div>
         </div>

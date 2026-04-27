@@ -1732,15 +1732,28 @@ input, textarea, select { font-family: inherit; }
   letter-spacing: -.01em;
 }
 .tips-body { padding: 16px 20px; }
-.tips-list { list-style: none; display: flex; flex-direction: column; gap: 12px; }
+.tips-list { list-style: none; display: flex; flex-direction: column; gap: 14px; }
 .tips-list li {
   font-size: .82rem;
   color: var(--txt-muted);
-  line-height: 1.45;
+  line-height: 1.5;
   display: flex;
-  gap: 8px;
+  gap: 10px;
   align-items: flex-start;
 }
+.tip-icon {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-md);
+  background: var(--bg-hover);
+  color: var(--brand);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: -2px;
+}
+.tip-icon svg { width: 14px; height: 14px; }
 
 /* ═══════════════════════════════════════════════════════════════
    AUTH PAGES
