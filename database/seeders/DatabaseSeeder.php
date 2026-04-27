@@ -13,6 +13,8 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        $this->call(BadgeSeeder::class);
+
         $tagData = [
             ['name' => 'JavaScript', 'color' => '#f59e0b', 'description' => 'Questions sur JavaScript, ES6+, Node.js.'],
             ['name' => 'Python', 'color' => '#3b82f6', 'description' => 'Questions sur Python 3, bibliothèques et frameworks.'],

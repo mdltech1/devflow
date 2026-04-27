@@ -46,6 +46,7 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me',      [AuthController::class, 'me']);
     Route::put('/me',               [UserController::class, 'update']);
+    Route::post('/me/avatar',       [UserController::class, 'uploadAvatar']);
     Route::put('/me/password',      [UserController::class, 'changePassword']);
     Route::get('/me/bookmarks',     [BookmarkController::class, 'index']);
     Route::post('/questions/{question}/bookmark', [BookmarkController::class, 'toggle']);

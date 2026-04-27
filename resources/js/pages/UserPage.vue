@@ -6,7 +6,14 @@
     <div class="user-hero">
       <div class="user-hero-banner"></div>
       <div class="user-hero-body">
-        <img :src="user.avatar_url" class="user-avatar-xl" :alt="user.name" />
+        <div class="user-avatar-wrapper">
+          <img :src="user.avatar_url" class="user-avatar-xl" :alt="user.name" />
+          <label v-if="isOwnProfile" class="avatar-upload-btn" title="Changer la photo">
+            <svg viewBox="0 0 20 20" fill="currentColor"><path d="M4 5a2 2 0 00-2 2v8a2 2 0 002 2h12a2 2 0 002-2V7a2 2 0 00-2-2h-1.586a1 1 0 01-.707-.293l-1.121-1.121A2 2 0 0011.172 3H8.828a2 2 0 00-1.414.586L6.293 4.707A1 1 0 015.586 5H4zm6 9a3 3 0 100-6 3 3 0 000 6z"/></svg>
+            <input type="file" accept="image/*" class="sr-only" @change="uploadAvatar" />
+          </label>
+          <div v-if="avatarUploading" class="avatar-upload-overlay"><div class="spinner"></div></div>
+        </div>
         <div class="user-hero-inner">
           <div class="user-info">
             <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
@@ -259,14 +266,15 @@ const router = useRouter()
 const auth   = useAuthStore()
 const notify = useNotificationsStore()
 
-const user       = ref(null)
-const userBadges = ref([])
-const questions  = ref([])
-const answers    = ref([])
-const bookmarks  = ref([])
-const loading    = ref(true)
-const tabLoading = ref(false)
-const activeTab  = ref('questions')
+const user           = ref(null)
+const userBadges     = ref([])
+const questions      = ref([])
+const answers        = ref([])
+const bookmarks      = ref([])
+const loading        = ref(true)
+const tabLoading     = ref(false)
+const activeTab      = ref('questions')
+const avatarUploading = ref(false)
 
 const qMeta = ref({ current_page: 1, last_page: 1 })
 const aMeta = ref({ current_page: 1, last_page: 1 })
@@ -372,6 +380,27 @@ async function savePassword() {
     if (errs) Object.keys(errs).forEach(k => { pwdErrors[k] = errs[k][0] })
     else pwdErrors.global = e.response?.data?.message || 'Une erreur est survenue.'
   } finally { pwdSaving.value = false }
+}
+
+async function uploadAvatar(e) {
+  const file = e.target.files?.[0]
+  if (!file) return
+  avatarUploading.value = true
+  const form = new FormData()
+  form.append('avatar', file)
+  try {
+    const { data } = await api.post('/me/avatar', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    user.value = { ...user.value, avatar_url: data.avatar_url }
+    auth.user  = { ...auth.user,  avatar_url: data.avatar_url }
+    notify.add('Photo de profil mise à jour.')
+  } catch {
+    notify.add('Impossible de téléverser l\'image.', 'error')
+  } finally {
+    avatarUploading.value = false
+    e.target.value = ''
+  }
 }
 
 async function fetchUser() {

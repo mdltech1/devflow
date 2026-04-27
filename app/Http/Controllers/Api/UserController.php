@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 
 class UserController extends Controller
 {
@@ -51,6 +53,25 @@ class UserController extends Controller
         ]);
     }
 
+    public function uploadAvatar(Request $request)
+    {
+        $request->validate([
+            'avatar' => 'required|image|mimes:jpg,jpeg,png,gif,webp|max:2048',
+        ]);
+
+        $user = $request->user();
+
+        if ($user->avatar) {
+            Storage::disk('public')->delete($user->avatar);
+        }
+
+        $path = $request->file('avatar')->store('avatars', 'public');
+
+        $user->update(['avatar' => $path]);
+
+        return response()->json(['avatar_url' => $user->fresh()->avatar_url]);
+    }
+
     public function changePassword(Request $request)
     {
         $data = $request->validate([
@@ -58,11 +79,11 @@ class UserController extends Controller
             'password'         => 'required|string|min:8|confirmed',
         ]);
 
-        if (!\Hash::check($data['current_password'], $request->user()->password)) {
+        if (!Hash::check($data['current_password'], $request->user()->password)) {
             return response()->json(['errors' => ['current_password' => ['Mot de passe actuel incorrect.']]], 422);
         }
 
-        $request->user()->update(['password' => \Hash::make($data['password'])]);
+        $request->user()->update(['password' => Hash::make($data['password'])]);
 
         return response()->json(['message' => 'Mot de passe mis à jour.']);
     }
