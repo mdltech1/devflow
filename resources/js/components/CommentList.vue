@@ -6,7 +6,7 @@
         <span class="comment-sep">–</span>
         <RouterLink :to="`/users/${comment.user?.username}`" class="comment-author">{{ comment.user?.name }}</RouterLink>
         <span class="comment-date">{{ timeAgo(comment.created_at) }}</span>
-        <button v-if="auth.user?.id === comment.user?.id" class="comment-delete" @click="deleteComment(comment.id)">×</button>
+        <button v-if="auth.user?.id === comment.user?.id" class="comment-delete" @click="askDelete(comment.id)">×</button>
       </div>
     </div>
     <div v-if="auth.isAuthenticated" class="comment-add">
@@ -17,12 +17,23 @@
         <button type="button" class="btn-cancel" @click="showForm = false; body = ''">Annuler</button>
       </form>
     </div>
+
+    <ConfirmModal
+      v-model="modalOpen"
+      title="Supprimer le commentaire"
+      description="Voulez-vous vraiment supprimer ce commentaire ? Cette action est irréversible."
+      confirm-label="Supprimer"
+      :loading="modalLoading"
+      @confirm="confirmDelete"
+      @cancel="modalOpen = false"
+    />
   </div>
 </template>
 
 <script setup>
 import { ref } from 'vue'
 import { useAuthStore } from '../stores/auth'
+import ConfirmModal from './ConfirmModal.vue'
 import api from '../api'
 
 const props = defineProps({
@@ -35,6 +46,27 @@ const emit = defineEmits(['added'])
 const auth = useAuthStore()
 const showForm = ref(false)
 const body = ref('')
+
+const modalOpen = ref(false)
+const modalLoading = ref(false)
+const pendingDeleteId = ref(null)
+
+function askDelete(id) {
+  pendingDeleteId.value = id
+  modalOpen.value = true
+}
+
+async function confirmDelete() {
+  modalLoading.value = true
+  try {
+    await api.delete(`/comments/${pendingDeleteId.value}`)
+    const idx = props.comments.findIndex(c => c.id === pendingDeleteId.value)
+    if (idx !== -1) props.comments.splice(idx, 1)
+    modalOpen.value = false
+  } catch {
+    modalLoading.value = false
+  }
+}
 
 async function addComment() {
   if (body.value.length < 5) return
@@ -49,13 +81,6 @@ async function addComment() {
   } catch {}
 }
 
-async function deleteComment(id) {
-  try {
-    await api.delete(`/comments/${id}`)
-    const idx = props.comments.findIndex(c => c.id === id)
-    if (idx !== -1) props.comments.splice(idx, 1)
-  } catch {}
-}
 
 function timeAgo(d) {
   const diff = Date.now() - new Date(d).getTime()

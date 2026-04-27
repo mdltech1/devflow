@@ -171,6 +171,7 @@ function insertBlock(before, after) {
 
 async function submit() {
   errors.value = {}; submitError.value = ''
+  if (tagInput.value.trim()) addTag()
   if (form.value.title.length < 15) { errors.value.title = 'Le titre doit comporter au moins 15 caractères.'; return }
   if (form.value.body.length < 30)  { errors.value.body  = 'La description doit comporter au moins 30 caractères.'; return }
   if (!form.value.tags.length)      { errors.value.tags  = 'Ajoutez au moins un tag.'; return }

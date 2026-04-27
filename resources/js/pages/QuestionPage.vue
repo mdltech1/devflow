@@ -1,4 +1,14 @@
 <template>
+  <!-- Confirm delete modal — always mounted, outside conditional blocks -->
+  <ConfirmModal
+    v-model="modal.open"
+    :title="modal.title"
+    :description="modal.description"
+    :loading="modal.loading"
+    @confirm="modal.onConfirm"
+    @cancel="modal.open = false"
+  />
+
   <div v-if="loading" class="loading-page">
     <div class="spinner"></div>
   </div>
@@ -110,12 +120,13 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import VoteWidget from '../components/VoteWidget.vue'
 import MarkdownRenderer from '../components/MarkdownRenderer.vue'
 import CommentList from '../components/CommentList.vue'
+import ConfirmModal from '../components/ConfirmModal.vue'
 import api from '../api'
 
 const route = useRoute()
@@ -126,6 +137,22 @@ const question = ref(null)
 const loading = ref(true)
 const answerBody = ref('')
 const submitting = ref(false)
+
+const modal = reactive({
+  open: false,
+  title: '',
+  description: '',
+  loading: false,
+  onConfirm: () => {},
+})
+
+function openModal({ title, description, onConfirm }) {
+  modal.title = title
+  modal.description = description
+  modal.loading = false
+  modal.onConfirm = onConfirm
+  modal.open = true
+}
 
 onMounted(async () => {
   try {
@@ -164,21 +191,38 @@ async function acceptAnswer(answer) {
   } catch {}
 }
 
-async function deleteAnswer(answer) {
-  if (!confirm('Supprimer cette réponse ?')) return
-  try {
-    await api.delete(`/answers/${answer.id}`)
-    question.value.answers = question.value.answers.filter(a => a.id !== answer.id)
-    question.value.answers_count--
-  } catch {}
+function deleteAnswer(answer) {
+  openModal({
+    title: 'Supprimer la réponse',
+    description: 'Êtes-vous sûr de vouloir supprimer cette réponse ? Cette action est définitive et ne peut pas être annulée.',
+    onConfirm: async () => {
+      modal.loading = true
+      try {
+        await api.delete(`/answers/${answer.id}`)
+        question.value.answers = question.value.answers.filter(a => a.id !== answer.id)
+        question.value.answers_count--
+        modal.open = false
+      } catch {
+        modal.loading = false
+      }
+    },
+  })
 }
 
-async function deleteQuestion() {
-  if (!confirm('Supprimer cette question ?')) return
-  try {
-    await api.delete(`/questions/${question.value.id}`)
-    router.push('/')
-  } catch {}
+function deleteQuestion() {
+  openModal({
+    title: 'Supprimer la question',
+    description: 'Êtes-vous sûr de vouloir supprimer cette question ? Toutes les réponses et commentaires associés seront également supprimés.',
+    onConfirm: async () => {
+      modal.loading = true
+      try {
+        await api.delete(`/questions/${question.value.id}`)
+        router.push('/')
+      } catch {
+        modal.loading = false
+      }
+    },
+  })
 }
 
 function formatDate(d) {
