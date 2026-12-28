@@ -40,13 +40,13 @@
           <MarkdownRenderer :content="question.body" />
           <div class="post-footer">
             <div class="post-actions">
-                      <button v-if="auth.isAuthenticated" class="action-link" :class="{ 'action-link--bookmarked': isBookmarked }" @click="toggleBookmark" :title="isBookmarked ? 'Retirer des favoris' : 'Sauvegarder'">
+              <button v-if="auth.isAuthenticated" class="action-link" :class="{ 'action-link--bookmarked': isBookmarked }" @click="toggleBookmark" :title="isBookmarked ? 'Retirer des favoris' : 'Sauvegarder'">
                 <svg viewBox="0 0 20 20" :fill="isBookmarked ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.5" style="width:14px;height:14px"><path d="M5 4a2 2 0 012-2h6a2 2 0 012 2v14l-5-2.5L5 18V4z"/></svg>
                 {{ isBookmarked ? 'Sauvegardée' : 'Sauvegarder' }}
               </button>
-              <ReportButton v-if="auth.isAuthenticated && auth.user?.id !== question.user?.id" type="question" :id="question.id" />
-              <button v-if="auth.user?.id === question.user?.id" class="action-link" @click="startEditQuestion">Modifier</button>
-              <button v-if="canDelete(question)" class="action-link action-link--danger" @click="deleteQuestion">Supprimer</button>
+              <ReportButton v-if="auth.isAuthenticated && !auth.owns(question)" type="question" :id="question.id" />
+              <button v-if="auth.owns(question)" class="action-link" @click="startEditQuestion">Modifier</button>
+              <button v-if="auth.canDelete(question)" class="action-link action-link--danger" @click="deleteQuestion">Supprimer</button>
             </div>
             <div class="post-author-card">
               <span class="author-label">posée</span>
@@ -72,23 +72,7 @@
           <!-- Tag editor -->
           <div class="form-group">
             <label class="form-label">Tags</label>
-            <div class="tag-input-pills" @click="$el.querySelector('.tag-input')?.focus()">
-              <span v-for="(tag, i) in editingQuestion.tags" :key="i" class="tag-pill tag-pill--removable" :style="{'--tag-color':'#6366f1'}">
-                {{ tag }}
-                <button type="button" @click.stop="editingQuestion.tags.splice(i,1)">×</button>
-              </span>
-              <input
-                v-if="editingQuestion.tags.length < 5"
-                v-model="editTagInput"
-                class="tag-input"
-                placeholder="Ajouter un tag…"
-                @keydown="onEditTagKeydown"
-                list="edit-tag-suggestions"
-              />
-              <datalist id="edit-tag-suggestions">
-                <option v-for="s in tagSuggestions" :key="s" :value="s" />
-              </datalist>
-            </div>
+            <TagInput v-model="editingQuestion.tags" />
           </div>
           <div class="inline-edit-actions">
             <button class="btn-primary btn-sm"
@@ -101,7 +85,7 @@
           </div>
         </div>
 
-        <CommentList :comments="question.comments" type="question" :parent-id="question.id" @added="q => question.comments.push(q)" />
+        <CommentList v-model="question.comments" type="question" :parent-id="question.id" />
       </div>
     </div>
 
@@ -119,50 +103,14 @@
         </div>
       </div>
 
-      <div v-for="answer in sortedAnswers" :key="answer.id" class="post-layout" :class="{ 'post-layout--accepted': answer.is_accepted }">
-        <VoteWidget type="answer" :id="answer.id" :votes="answer.votes_count" :initial-user-vote="answer.user_vote" :accepted="answer.is_accepted" />
-        <div class="post-content">
-          <div v-if="answer.is_accepted" class="accepted-banner">
-            <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
-            Réponse acceptée
-          </div>
-
-          <!-- View mode -->
-          <template v-if="editingAnswerId !== answer.id">
-            <MarkdownRenderer :content="answer.body" />
-            <div class="post-footer">
-              <div class="post-actions">
-                <button v-if="auth.user?.id === question.user?.id && !question.accepted_answer_id" class="action-link action-link--accept" @click="acceptAnswer(answer)">✓ Accepter</button>
-                <ReportButton v-if="auth.isAuthenticated && auth.user?.id !== answer.user?.id" type="answer" :id="answer.id" />
-                <button v-if="auth.user?.id === answer.user?.id" class="action-link" @click="startEditAnswer(answer)">Modifier</button>
-                <button v-if="canDelete(answer)" class="action-link action-link--danger" @click="deleteAnswer(answer)">Supprimer</button>
-              </div>
-              <div class="post-author-card">
-                <span class="author-label">répondu</span>
-                <img :src="answer.user?.avatar_url" class="author-avatar-lg" />
-                <div>
-                  <RouterLink :to="`/users/${answer.user?.username}`" class="author-name-lg">{{ answer.user?.name }}</RouterLink>
-                  <span class="author-rep-lg">{{ answer.user?.reputation }} pts</span>
-                </div>
-              </div>
-            </div>
-          </template>
-
-          <!-- Edit mode (answer) -->
-          <div v-else class="inline-edit">
-            <textarea v-model="editingAnswerBody" class="edit-textarea" rows="10" />
-            <div class="inline-edit-actions">
-              <button class="btn-primary btn-sm" :disabled="editingAnswerSaving || editingAnswerBody.length < 30" @click="saveAnswer(answer)">
-                <span v-if="editingAnswerSaving" class="spinner-sm"></span>
-                Enregistrer
-              </button>
-              <button class="btn-ghost btn-sm" @click="editingAnswerId = null">Annuler</button>
-            </div>
-          </div>
-
-          <CommentList :comments="answer.comments" type="answer" :parent-id="answer.id" @added="c => answer.comments.push(c)" />
-        </div>
-      </div>
+      <AnswerItem
+        v-for="answer in sortedAnswers"
+        :key="answer.id"
+        :answer="answer"
+        :can-accept="auth.owns(question) && !question.accepted_answer_id"
+        @accept="acceptAnswer(answer)"
+        @delete="deleteAnswer(answer)"
+      />
     </div>
 
     <!-- Answer form -->
@@ -225,6 +173,8 @@ import { ref, computed, onMounted, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationsStore } from '../stores/notifications'
+import AnswerItem from '../components/AnswerItem.vue'
+import TagInput from '../components/TagInput.vue'
 import VoteWidget from '../components/VoteWidget.vue'
 import MarkdownRenderer from '../components/MarkdownRenderer.vue'
 import CommentList from '../components/CommentList.vue'
@@ -232,7 +182,8 @@ import ConfirmModal from '../components/ConfirmModal.vue'
 import ReportButton from '../components/ReportButton.vue'
 import NotFoundPage from './NotFoundPage.vue'
 import api from '../api'
-import { timeAgo, normalizeTag } from '../utils/format'
+import { errorMessage } from '../utils/errors'
+import { timeAgo } from '../utils/format'
 
 const route  = useRoute()
 const router = useRouter()
@@ -244,7 +195,6 @@ const loading           = ref(true)
 const answerBody        = ref('')
 const submitting        = ref(false)
 const showAnswerPreview = ref(false)
-const tagSuggestions    = ref([])
 const relatedQuestions  = ref([])
 const isBookmarked      = ref(false)
 
@@ -274,24 +224,6 @@ const sortedAnswers = computed(() => {
 
 // Inline edit — question
 const editingQuestion = ref(null)
-const editTagInput    = ref('')
-
-function onEditTagKeydown(e) {
-  if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addEditTag() }
-  else if (e.key === 'Backspace') onEditTagBackspace()
-}
-
-function onEditTagBackspace() {
-  if (!editTagInput.value && editingQuestion.value?.tags.length)
-    editingQuestion.value.tags.pop()
-}
-
-function addEditTag() {
-  const t = normalizeTag(editTagInput.value)
-  if (t && !editingQuestion.value.tags.includes(t) && editingQuestion.value.tags.length < 5)
-    editingQuestion.value.tags.push(t)
-  editTagInput.value = ''
-}
 
 function startEditQuestion() {
   editingQuestion.value = {
@@ -300,11 +232,9 @@ function startEditQuestion() {
     tags:   question.value.tags.map(t => t.name),
     saving: false,
   }
-  editTagInput.value = ''
 }
 
 async function saveQuestion() {
-  if (editTagInput.value.trim()) addEditTag()
   editingQuestion.value.saving = true
   try {
     const { data } = await api.put(`/questions/${question.value.id}`, {
@@ -323,33 +253,6 @@ async function saveQuestion() {
     notify.add('Erreur lors de la modification.', 'error')
   }
 }
-
-// Inline edit — answer
-const editingAnswerId     = ref(null)
-const editingAnswerBody   = ref('')
-const editingAnswerSaving = ref(false)
-
-function startEditAnswer(answer) {
-  editingAnswerId.value     = answer.id
-  editingAnswerBody.value   = answer.body
-  editingAnswerSaving.value = false
-}
-
-async function saveAnswer(answer) {
-  editingAnswerSaving.value = true
-  try {
-    const { data } = await api.put(`/answers/${answer.id}`, { body: editingAnswerBody.value })
-    answer.body       = data.body
-    answer.updated_at = data.updated_at
-    editingAnswerId.value = null
-    notify.add('Réponse modifiée avec succès.')
-  } catch {
-    editingAnswerSaving.value = false
-    notify.add('Erreur lors de la modification.', 'error')
-  }
-}
-
-const canDelete = post => !!auth.user && (auth.user.id === post.user?.id || auth.user.is_admin)
 
 // Delete modal
 const modal = reactive({ open: false, title: '', description: '', loading: false, onConfirm: () => {} })
@@ -372,7 +275,7 @@ function deleteAnswer(answer) {
         notify.add('Réponse supprimée.')
       } catch (e) {
         modal.loading = false
-        notify.add(e.response?.data?.message || 'Suppression impossible.', 'error')
+        notify.add(errorMessage(e, 'Suppression impossible.'), 'error')
       }
     },
   })
@@ -390,7 +293,7 @@ function deleteQuestion() {
         router.push('/')
       } catch (e) {
         modal.loading = false
-        notify.add(e.response?.data?.message || 'Suppression impossible.', 'error')
+        notify.add(errorMessage(e, 'Suppression impossible.'), 'error')
       }
     },
   })
@@ -398,21 +301,14 @@ function deleteQuestion() {
 
 onMounted(async () => {
   try {
-    const [qRes, tagsRes] = await Promise.all([
-      api.get(`/questions/${route.params.slug}`),
-      api.get('/tags', { params: { per_page: 50 } }),
-    ])
-    question.value       = qRes.data
-    tagSuggestions.value = tagsRes.data.data.map(t => t.name)
+    const { data } = await api.get(`/questions/${route.params.slug}`)
+    question.value     = data
+    isBookmarked.value = data.is_bookmarked ?? false
 
-    // Load related questions and bookmark state in background
+    // Secondaire : ne bloque pas l'affichage
     api.get(`/questions/${question.value.id}/related`)
       .then(r => { relatedQuestions.value = r.data })
       .catch(() => {})
-
-    if (auth.isAuthenticated) {
-      isBookmarked.value = question.value.is_bookmarked
-    }
   } catch (e) {
     if (e.response?.status !== 404) notify.add('Impossible de charger la question.', 'error')
   }
@@ -424,14 +320,13 @@ async function submitAnswer() {
   submitting.value = true
   try {
     const { data } = await api.post(`/questions/${question.value.id}/answers`, { body: answerBody.value })
-    data.comments = []
     question.value.answers.push(data)
     question.value.answers_count++
     answerBody.value       = ''
     showAnswerPreview.value = false
     notify.add('Réponse publiée avec succès.')
   } catch (e) {
-    notify.add(e.response?.data?.message || 'Erreur lors de la publication.', 'error')
+    notify.add(errorMessage(e, 'Erreur lors de la publication.'), 'error')
   } finally { submitting.value = false }
 }
 
@@ -442,7 +337,7 @@ async function acceptAnswer(answer) {
     question.value.answers.forEach(a => { a.is_accepted = a.id === answer.id })
     notify.add('Réponse acceptée.')
   } catch (e) {
-    notify.add(e.response?.data?.message || 'Erreur.', 'error')
+    notify.add(errorMessage(e), 'error')
   }
 }
 

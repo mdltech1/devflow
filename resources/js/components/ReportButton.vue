@@ -50,8 +50,9 @@
 </template>
 
 <script setup>
-import { ref, computed, onBeforeUnmount } from 'vue'
+import { ref, onBeforeUnmount } from 'vue'
 import api from '../api'
+import { errorMessage } from '../utils/errors'
 import { useNotificationsStore } from '../stores/notifications'
 import { useAuthStore } from '../stores/auth'
 import { useRouter } from 'vue-router'
@@ -127,7 +128,7 @@ async function submit() {
     close()
     notify.add('Signalement enregistré. Merci.')
   } catch (e) {
-    errorMsg.value = e.response?.data?.message || 'Une erreur est survenue.'
+    errorMsg.value = errorMessage(e)
   } finally {
     sending.value = false
   }

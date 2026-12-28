@@ -6,7 +6,7 @@
         <span class="comment-sep">–</span>
         <RouterLink :to="`/users/${comment.user?.username}`" class="comment-author">{{ comment.user?.name }}</RouterLink>
         <span class="comment-date">{{ timeAgo(comment.created_at) }}</span>
-        <button v-if="auth.user && (auth.user.id === comment.user?.id || auth.user.is_admin)" class="comment-delete" aria-label="Supprimer le commentaire" @click="askDelete(comment.id)">×</button>
+        <button v-if="auth.canDelete(comment)" class="comment-delete" aria-label="Supprimer le commentaire" @click="askDelete(comment.id)">×</button>
       </div>
     </div>
     <div v-if="auth.isAuthenticated" class="comment-add">
@@ -35,15 +35,15 @@ import { ref } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import ConfirmModal from './ConfirmModal.vue'
 import api from '../api'
+import { errorMessage } from '../utils/errors'
 import { timeAgo } from '../utils/format'
 import { useNotificationsStore } from '../stores/notifications'
 
 const props = defineProps({
-  comments: { type: Array, default: () => [] },
-  type: String,
-  parentId: Number,
+  type: { type: String, required: true },
+  parentId: { type: Number, required: true },
 })
-const emit = defineEmits(['added'])
+const comments = defineModel({ type: Array, default: () => [] })
 
 const auth = useAuthStore()
 const notify = useNotificationsStore()
@@ -63,11 +63,10 @@ async function confirmDelete() {
   modalLoading.value = true
   try {
     await api.delete(`/comments/${pendingDeleteId.value}`)
-    const idx = props.comments.findIndex(c => c.id === pendingDeleteId.value)
-    if (idx !== -1) props.comments.splice(idx, 1)
+    comments.value = comments.value.filter(c => c.id !== pendingDeleteId.value)
     modalOpen.value = false
   } catch (e) {
-    notify.add(e.response?.data?.message || 'Suppression impossible.', 'error')
+    notify.add(errorMessage(e, 'Suppression impossible.'), 'error')
   } finally {
     modalLoading.value = false
   }
@@ -80,11 +79,11 @@ async function addComment() {
       ? `/questions/${props.parentId}/comments`
       : `/answers/${props.parentId}/comments`
     const { data } = await api.post(endpoint, { body: body.value })
-    emit('added', data)
+    comments.value = [...comments.value, data]
     body.value = ''
     showForm.value = false
   } catch (e) {
-    notify.add(e.response?.data?.message || 'Commentaire non publié.', 'error')
+    notify.add(errorMessage(e, 'Commentaire non publié.'), 'error')
   }
 }
 </script>

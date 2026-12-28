@@ -8,6 +8,9 @@ export const useAuthStore = defineStore('auth', () => {
 
     const isAuthenticated = computed(() => !!token.value)
 
+    const owns = post => !!user.value && user.value.id === post.user?.id
+    const canDelete = post => owns(post) || !!user.value?.is_admin
+
     async function login(credentials) {
         const { data } = await api.post('/login', credentials)
         setAuth(data)
@@ -19,7 +22,7 @@ export const useAuthStore = defineStore('auth', () => {
     }
 
     async function logout() {
-        try { await api.post('/logout') } catch {}
+        try { await api.post('/logout') } catch { /* la session locale est effacée dans tous les cas */ }
         clearAuth()
     }
 
@@ -42,6 +45,11 @@ export const useAuthStore = defineStore('auth', () => {
         localStorage.setItem('token', t)
     }
 
+    function updateUser(data) {
+        user.value = { ...user.value, ...data }
+        localStorage.setItem('user', JSON.stringify(user.value))
+    }
+
     function clearAuth() {
         user.value = null
         token.value = null
@@ -49,5 +57,5 @@ export const useAuthStore = defineStore('auth', () => {
         localStorage.removeItem('token')
     }
 
-    return { user, token, isAuthenticated, login, register, logout, fetchMe }
+    return { user, token, isAuthenticated, owns, canDelete, updateUser, login, register, logout, fetchMe }
 })

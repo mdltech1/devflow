@@ -2782,9 +2782,6 @@ input, textarea, select { font-family: inherit; }
   color: #78350f;
   border-color: #fcd34d;
 }
-.dark .user-badge-pill--bronze { background: #451a03; color: #fde68a; border-color: #92400e; }
-.dark .user-badge-pill--silver { background: #1e293b; color: #94a3b8; border-color: #334155; }
-.dark .user-badge-pill--gold   { background: #3d1a00; color: #fcd34d; border-color: #78350f; }
 .user-badge-icon { font-size: .875rem; }
 
 /* ───── Report Button ───── */
@@ -2804,7 +2801,6 @@ input, textarea, select { font-family: inherit; }
 }
 .report-trigger-btn svg { width: 13px; height: 13px; }
 .report-trigger-btn:hover { color: #ef4444; background: #fef2f2; }
-.dark .report-trigger-btn:hover { background: #2d1a1a; }
 
 .report-dropdown {
   position: absolute;
@@ -2842,7 +2838,6 @@ input, textarea, select { font-family: inherit; }
 }
 .report-reason-btn:hover { background: var(--bg-hover); }
 .report-reason-btn--selected { background: #eef2ff; color: var(--color-primary); font-weight: 600; }
-.dark .report-reason-btn--selected { background: #1e1b4b; }
 .report-details-row { padding: 0 10px 8px; }
 .report-details-input {
   width: 100%;
@@ -2964,9 +2959,6 @@ input, textarea, select { font-family: inherit; }
 .admin-report-badge--pending   { background: #fef3c7; color: #92400e; }
 .admin-report-badge--reviewed  { background: #d1fae5; color: #065f46; }
 .admin-report-badge--dismissed { background: #f1f5f9; color: #64748b; }
-.dark .admin-report-badge--pending   { background: #451a03; color: #fde68a; }
-.dark .admin-report-badge--reviewed  { background: #052e16; color: #6ee7b7; }
-.dark .admin-report-badge--dismissed { background: #1e293b; color: #94a3b8; }
 
 .admin-report-type   { font-weight: 600; color: var(--color-primary); }
 .admin-report-reason { color: var(--txt-secondary); }
@@ -3006,7 +2998,6 @@ input, textarea, select { font-family: inherit; }
   border-color: #6ee7b7;
 }
 .admin-action-btn--review:hover:not(:disabled) { background: #a7f3d0; }
-.dark .admin-action-btn--review { background: #052e16; color: #6ee7b7; border-color: #065f46; }
 .admin-action-btn--dismiss {
   background: none;
   color: var(--txt-muted);

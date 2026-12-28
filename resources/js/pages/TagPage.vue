@@ -37,15 +37,7 @@
         <QuestionCard v-for="q in questions" :key="q.id" :question="q" />
       </div>
 
-      <div v-if="meta.last_page > 1" class="pagination" style="margin-top:24px">
-        <button class="page-btn" :disabled="meta.current_page <= 1" @click="loadQuestions(meta.current_page - 1)">
-          <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
-        </button>
-        <span class="page-info">{{ meta.current_page }} / {{ meta.last_page }}</span>
-        <button class="page-btn" :disabled="meta.current_page >= meta.last_page" @click="loadQuestions(meta.current_page + 1)">
-          <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/></svg>
-        </button>
-      </div>
+      <PaginationNav :meta="meta" style="margin-top:20px" @change="loadQuestions" />
     </template>
   </div>
   <NotFoundPage v-else />
@@ -55,6 +47,7 @@
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import NotFoundPage from './NotFoundPage.vue'
+import PaginationNav from '../components/PaginationNav.vue'
 import api from '../api'
 import { useAuthStore } from '../stores/auth'
 import QuestionCard from '../components/QuestionCard.vue'

@@ -39,9 +39,9 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { useId } from 'vue'
 
-const props = defineProps({
+defineProps({
   modelValue:   { type: Boolean, default: false },
   title:        { type: String,  default: 'Confirmer la suppression' },
   description:  { type: String,  default: 'Cette action est irréversible.' },
@@ -53,5 +53,5 @@ const props = defineProps({
 
 defineEmits(['update:modelValue', 'confirm', 'cancel'])
 
-const uid = computed(() => 'modal-' + Math.random().toString(36).slice(2, 7))
+const uid = useId()
 </script>

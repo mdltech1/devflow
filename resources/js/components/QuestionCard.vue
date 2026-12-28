@@ -67,10 +67,10 @@
 <script setup>
 import { timeAgo } from '../utils/format'
 
-defineProps({ question: Object })
+defineProps({ question: { type: Object, required: true } })
 
 function excerpt(body) {
-  const text = (body ?? '').replace(/[#*`_>\[\]()!]/g, '').replace(/\n+/g, ' ').trim()
+  const text = (body ?? '').replace(/[#*`_>[\]()!]/g, '').replace(/\n+/g, ' ').trim()
   return text.length > 160 ? text.slice(0, 160) + '…' : text
 }
 

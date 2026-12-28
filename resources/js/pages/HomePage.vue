@@ -280,7 +280,7 @@ async function fetchRail() {
     hotQuestions.value = hotRes.data.data.slice(0, 5)
     popularTags.value  = tagsRes.data.slice(0, 10)
     stats.value        = statsRes.data
-  } catch {}
+  } catch { /* bloc secondaire : masqué si indisponible */ }
 }
 
 function setSort(val) {

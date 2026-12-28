@@ -75,6 +75,6 @@ onMounted(async () => {
     ])
     popularTags.value = tagsRes.data.slice(0, 10)
     stats.value = statsRes.data
-  } catch {}
+  } catch { /* bloc secondaire : masqué si indisponible */ }
 })
 </script>
