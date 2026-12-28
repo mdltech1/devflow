@@ -1,9 +1,14 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "mdltech1/devflow",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
-    "keywords": ["laravel", "framework"],
+    "description": "Plateforme de questions-réponses pour développeurs francophones (Laravel 12, Vue 3).",
+    "keywords": [
+        "laravel",
+        "vue",
+        "spa",
+        "sanctum"
+    ],
     "license": "MIT",
     "require": {
         "php": "^8.2",
@@ -13,6 +18,7 @@
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
+        "larastan/larastan": "^3.16",
         "laravel/pail": "^1.2.2",
         "laravel/pint": "^1.24",
         "laravel/sail": "^1.41",
@@ -36,8 +42,10 @@
         "setup": [
             "composer install",
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"",
+            "@php -r \"file_exists('database/database.sqlite') || touch('database/database.sqlite');\"",
             "@php artisan key:generate",
-            "@php artisan migrate --force",
+            "@php artisan migrate --seed --force",
+            "@php artisan storage:link --force",
             "npm install",
             "npm run build"
         ],
@@ -66,6 +74,10 @@
         ],
         "pre-package-uninstall": [
             "Illuminate\\Foundation\\ComposerScripts::prePackageUninstall"
+        ],
+        "lint": [
+            "pint --test",
+            "phpstan analyse --memory-limit=1G"
         ]
     },
     "extra": {

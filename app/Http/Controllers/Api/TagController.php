@@ -3,39 +3,31 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ListTagsRequest;
+use App\Http\Resources\TagResource;
 use App\Models\Tag;
-use Illuminate\Http\Request;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class TagController extends Controller
 {
-    public function index(Request $request)
+    public function index(ListTagsRequest $request): AnonymousResourceCollection
     {
-        $query = Tag::orderByDesc('questions_count');
+        $tags = Tag::orderByDesc('questions_count')
+            ->orderBy('id')
+            ->when($request->validated('q'), fn (Builder $query, string $term) => $query->whereLike('name', "%{$term}%"))
+            ->paginate($request->validated('per_page') ?? 36);
 
-        if ($request->filled('q')) {
-            $query->whereLike('name', '%' . $request->q . '%');
-        }
-
-        $tags = $query->paginate(max(1, min(50, $request->integer('per_page', 36))));
-
-        return response()->json([
-            'data' => $tags->items(),
-            'meta' => [
-                'total'        => $tags->total(),
-                'current_page' => $tags->currentPage(),
-                'last_page'    => $tags->lastPage(),
-            ],
-        ]);
+        return TagResource::collection($tags);
     }
 
-    public function show(string $slug)
+    public function show(Tag $tag): TagResource
     {
-        $tag = Tag::where('slug', $slug)->firstOrFail();
-        return response()->json($tag);
+        return new TagResource($tag);
     }
 
-    public function popular()
+    public function popular(): AnonymousResourceCollection
     {
-        return response()->json(Tag::orderByDesc('questions_count')->limit(20)->get());
+        return TagResource::collection(Tag::orderByDesc('questions_count')->orderBy('id')->limit(20)->get());
     }
 }

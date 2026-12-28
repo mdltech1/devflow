@@ -2,79 +2,72 @@
 
 namespace App\Services;
 
+use App\Models\Answer;
 use App\Models\Badge;
+use App\Models\Question;
 use App\Models\User;
 
+/** Attribue les badges définis dans BadgeSeeder. */
 class BadgeService
 {
+    /** Seuils (valeur minimale => badge), par type de mesure. */
+    private const QUESTION_SCORE = [10 => 'nice-question', 25 => 'good-question', 100 => 'great-question'];
+
+    private const ANSWER_SCORE = [1 => 'teacher', 10 => 'nice-answer', 25 => 'good-answer', 100 => 'great-answer'];
+
+    private const ANSWERS_POSTED = [1 => 'first-answer', 10 => 'prolific-answerer'];
+
+    private const REPUTATION = [100 => 'established', 500 => 'trusted'];
+
+    private const VIEWS = [100 => 'popular-question', 1000 => 'notable-question'];
+
     public function checkAndAwardForQuestion(User $user): void
     {
-        $qCount = $user->questions()->count();
-
-        if ($qCount >= 1) {
-            $this->award($user, 'first-question');
-        }
+        $this->award($user, ['first-question']);
     }
 
     public function checkAndAwardForAnswer(User $user): void
     {
-        $aCount = $user->answers()->count();
-
-        if ($aCount >= 1) {
-            $this->award($user, 'first-answer');
-        }
-
-        if ($aCount >= 10) {
-            $this->award($user, 'prolific-answerer');
-        }
+        $this->award($user, $this->reached(self::ANSWERS_POSTED, $user->answers()->count()));
     }
 
     public function checkAndAwardForAcceptedAnswer(User $user): void
     {
-        $this->award($user, 'scholar');
+        $this->award($user, ['scholar']);
     }
 
-    public function checkAndAwardForVote(User $author, $votable, int $voteValue): void
+    public function checkAndAwardForUpvote(Question|Answer $post): void
     {
-        if ($voteValue !== 1) {
-            return;
-        }
+        $scores = $post instanceof Question ? self::QUESTION_SCORE : self::ANSWER_SCORE;
 
-        $votable->refresh();
-        $score = $votable->votes_count;
-
-        if ($votable instanceof \App\Models\Question) {
-            if ($score >= 10)  $this->award($author, 'nice-question');
-            if ($score >= 25)  $this->award($author, 'good-question');
-            if ($score >= 100) $this->award($author, 'great-question');
-        } elseif ($votable instanceof \App\Models\Answer) {
-            if ($score >= 1)   $this->award($author, 'teacher');
-            if ($score >= 10)  $this->award($author, 'nice-answer');
-            if ($score >= 25)  $this->award($author, 'good-answer');
-            if ($score >= 100) $this->award($author, 'great-answer');
-        }
-
-        if ($author->reputation >= 100) $this->award($author, 'established');
-        if ($author->reputation >= 500) $this->award($author, 'trusted');
+        $this->award($post->user, [
+            ...$this->reached($scores, $post->votes_count),
+            ...$this->reached(self::REPUTATION, $post->user->reputation),
+        ]);
     }
 
-    public function checkAndAwardForViews(User $author, \App\Models\Question $question): void
+    public function checkAndAwardForViews(Question $question): void
     {
-        $views = $question->views;
-
-        if ($views >= 100)  $this->award($author, 'popular-question');
-        if ($views >= 1000) $this->award($author, 'notable-question');
+        // Appelé à chaque visite : on n'interroge la base qu'au franchissement d'un seuil.
+        if (isset(self::VIEWS[$question->views])) {
+            $this->award($question->user, [self::VIEWS[$question->views]]);
+        }
     }
 
-    private function award(User $user, string $slug): void
+    /**
+     * @param  array<int, string>  $thresholds
+     * @return array<int, string>
+     */
+    private function reached(array $thresholds, int $value): array
     {
-        $badge = Badge::where('slug', $slug)->first();
-        if (!$badge) {
-            return;
-        }
+        return array_values(array_filter($thresholds, fn (int $min) => $value >= $min, ARRAY_FILTER_USE_KEY));
+    }
 
-        if (!$user->badges()->where('badge_id', $badge->id)->exists()) {
-            $user->badges()->attach($badge->id);
+    /** @param  array<int, string>  $slugs */
+    private function award(User $user, array $slugs): void
+    {
+        if ($slugs !== []) {
+            $user->badges()->syncWithoutDetaching(Badge::whereIn('slug', $slugs)->pluck('id'));
         }
     }
 }

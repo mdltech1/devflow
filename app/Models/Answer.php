@@ -2,47 +2,29 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use App\Models\Concerns\IsPost;
+use Database\Factories\AnswerFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Answer extends Model
 {
-    use HasFactory;
+    /** @use HasFactory<AnswerFactory> */
+    use HasFactory, IsPost;
 
-    protected $fillable = [
-        'question_id', 'user_id', 'body', 'votes_count', 'is_accepted',
-    ];
+    protected $fillable = ['question_id', 'user_id', 'body', 'votes_count', 'is_accepted'];
 
-    protected $casts = [
-        'is_accepted' => 'boolean',
-    ];
+    protected $attributes = ['votes_count' => 0, 'is_accepted' => false];
 
-    protected static function booted(): void
+    protected function casts(): array
     {
-        static::deleting(function ($answer) {
-            $answer->comments()->delete();
-            $answer->votes()->delete();
-            Report::resolveFor($answer);
-        });
+        return ['is_accepted' => 'boolean'];
     }
 
-    public function user()
-    {
-        return $this->belongsTo(User::class);
-    }
-
-    public function question()
+    /** @return BelongsTo<Question, $this> */
+    public function question(): BelongsTo
     {
         return $this->belongsTo(Question::class);
-    }
-
-    public function votes()
-    {
-        return $this->morphMany(Vote::class, 'votable');
-    }
-
-    public function comments()
-    {
-        return $this->morphMany(Comment::class, 'commentable')->orderBy('created_at');
     }
 }

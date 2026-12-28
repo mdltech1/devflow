@@ -3,7 +3,6 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>DevFlow — La communauté des développeurs</title>
     <meta name="description" content="Posez vos questions, trouvez des réponses, partagez votre savoir avec des développeurs du monde entier.">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
