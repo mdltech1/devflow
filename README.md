@@ -4,6 +4,8 @@
 
 Plateforme de questions-réponses pour développeurs francophones, inspirée de Stack Overflow : API REST **Laravel 12** et application monopage **Vue 3**.
 
+**Site en ligne : [devflow-n73v.onrender.com](https://devflow-n73v.onrender.com)** (hébergement gratuit : la première page peut mettre environ une minute à s'ouvrir)
+
 ![Page d'accueil](docs/images/accueil.png)
 
 | Question | Mobile |
@@ -85,6 +87,7 @@ La CI exécute ces contrôles sur SQLite **et** PostgreSQL, audite les dépendan
 ## Limites connues
 
 - Pas de réinitialisation du mot de passe ni de vérification d'email : aucun service d'envoi n'est branché
+- Sur le site en ligne, les avatars envoyés sont perdus à chaque redémarrage : l'offre gratuite n'a pas de disque persistant
 - Recherche par `LIKE`, suffisante à cette échelle ; un index plein texte serait nécessaire au-delà
 
 ## Licence
