@@ -19,16 +19,16 @@ class BadgeSeeder extends Seeder
 
             // Questions
             ['slug' => 'nice-question',    'name' => 'Bonne question',    'description' => 'Question avec un score de 10 ou plus.',             'icon' => '⭐', 'color' => '#f59e0b', 'tier' => 'bronze'],
-            ['slug' => 'good-question',    'name' => 'Très bonne question','description' => 'Question avec un score de 25 ou plus.',            'icon' => '🌟', 'color' => '#8b5cf6', 'tier' => 'silver'],
-            ['slug' => 'great-question',   'name' => 'Excellente question','description' => 'Question avec un score de 100 ou plus.',           'icon' => '💎', 'color' => '#ec4899', 'tier' => 'gold'],
+            ['slug' => 'good-question',    'name' => 'Très bonne question', 'description' => 'Question avec un score de 25 ou plus.',            'icon' => '🌟', 'color' => '#8b5cf6', 'tier' => 'silver'],
+            ['slug' => 'great-question',   'name' => 'Excellente question', 'description' => 'Question avec un score de 100 ou plus.',           'icon' => '💎', 'color' => '#ec4899', 'tier' => 'gold'],
 
             // Answers
             ['slug' => 'nice-answer',      'name' => 'Bonne réponse',     'description' => 'Réponse avec un score de 10 ou plus.',              'icon' => '👍', 'color' => '#f59e0b', 'tier' => 'bronze'],
-            ['slug' => 'good-answer',      'name' => 'Très bonne réponse','description' => 'Réponse avec un score de 25 ou plus.',             'icon' => '🏆', 'color' => '#8b5cf6', 'tier' => 'silver'],
-            ['slug' => 'great-answer',     'name' => 'Excellente réponse','description' => 'Réponse avec un score de 100 ou plus.',            'icon' => '👑', 'color' => '#ec4899', 'tier' => 'gold'],
+            ['slug' => 'good-answer',      'name' => 'Très bonne réponse', 'description' => 'Réponse avec un score de 25 ou plus.',             'icon' => '🏆', 'color' => '#8b5cf6', 'tier' => 'silver'],
+            ['slug' => 'great-answer',     'name' => 'Excellente réponse', 'description' => 'Réponse avec un score de 100 ou plus.',            'icon' => '👑', 'color' => '#ec4899', 'tier' => 'gold'],
 
             // Views
-            ['slug' => 'popular-question', 'name' => 'Question populaire','description' => 'Une question avec 100 vues ou plus.',              'icon' => '🔥', 'color' => '#ef4444', 'tier' => 'bronze'],
+            ['slug' => 'popular-question', 'name' => 'Question populaire', 'description' => 'Une question avec 100 vues ou plus.',              'icon' => '🔥', 'color' => '#ef4444', 'tier' => 'bronze'],
             ['slug' => 'notable-question', 'name' => 'Question notable',  'description' => 'Une question avec 1000 vues ou plus.',             'icon' => '⚡', 'color' => '#8b5cf6', 'tier' => 'silver'],
 
             // Reputation

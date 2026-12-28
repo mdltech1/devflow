@@ -19,14 +19,14 @@
 
     <template v-else>
       <div v-if="reports.length === 0" class="empty-state">
-        <p>Aucun signalement {{ statusFilter !== 'all' ? `"${statusFilter}"` : '' }}.</p>
+        <p>Aucun signalement {{ statusFilter !== 'all' ? `« ${filters.find(f => f.value === statusFilter).label} »` : '' }}.</p>
       </div>
 
       <div v-else class="admin-report-list">
         <div v-for="report in reports" :key="report.id" class="admin-report-card" :class="`admin-report-card--${report.status}`">
           <div class="admin-report-meta">
             <span class="admin-report-badge" :class="`admin-report-badge--${report.status}`">{{ statusLabel(report.status) }}</span>
-            <span class="admin-report-type">{{ contentType(report.reportable_type) }}</span>
+            <span class="admin-report-type">{{ report.type === 'question' ? 'Question' : 'Réponse' }}</span>
             <span class="admin-report-reason">{{ reasonLabel(report.reason) }}</span>
             <span class="admin-report-date">{{ formatDate(report.created_at) }}</span>
           </div>
@@ -39,18 +39,11 @@
               <p v-if="report.details" class="admin-report-details">"{{ report.details }}"</p>
             </div>
 
-            <div class="admin-report-preview" v-if="report.reportable">
-              <RouterLink
-                v-if="report.reportable_type?.includes('Question')"
-                :to="`/questions/${report.reportable.slug}`"
-                target="_blank"
-                class="admin-report-link"
-              >
-                {{ report.reportable.title }}
+            <div class="admin-report-preview">
+              <RouterLink v-if="report.content" :to="`/questions/${report.content.slug}`" target="_blank" class="admin-report-link">
+                {{ report.content.excerpt }}
               </RouterLink>
-              <span v-else class="admin-report-excerpt">
-                {{ report.reportable.body?.replace(/[#*`]/g, '').slice(0, 120) }}…
-              </span>
+              <em v-else>Contenu supprimé</em>
             </div>
           </div>
 
@@ -77,15 +70,7 @@
         </div>
       </div>
 
-      <div v-if="meta.last_page > 1" class="pagination" style="margin-top:24px">
-        <button class="page-btn" :disabled="meta.current_page <= 1" @click="load(meta.current_page - 1)">
-          <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
-        </button>
-        <span class="page-info">{{ meta.current_page }} / {{ meta.last_page }}</span>
-        <button class="page-btn" :disabled="meta.current_page >= meta.last_page" @click="load(meta.current_page + 1)">
-          <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/></svg>
-        </button>
-      </div>
+      <PaginationNav :meta="meta" style="margin-top:20px" @change="load" />
     </template>
   </div>
 </template>
@@ -93,6 +78,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import PaginationNav from '../components/PaginationNav.vue'
 import api from '../api'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationsStore } from '../stores/notifications'
@@ -131,7 +117,6 @@ const statusLabels = {
 
 function reasonLabel(r) { return reasonLabels[r] || r }
 function statusLabel(s) { return statusLabels[s] || s }
-function contentType(t) { return t?.includes('Question') ? 'Question' : 'Réponse' }
 function formatDate(d) {
   return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
 }

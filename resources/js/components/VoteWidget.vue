@@ -46,6 +46,7 @@ import { ref } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationsStore } from '../stores/notifications'
 import api from '../api'
+import { errorMessage } from '../utils/errors'
 
 const props = defineProps({
   type:            { type: String,  required: true },
@@ -82,8 +83,8 @@ async function vote(value) {
     const { data } = await api.post(endpoint, { value })
     localVotes.value = data.votes_count
     userVote.value   = data.user_vote
-  } catch {
-    notify.add('Erreur lors du vote.', 'error')
+  } catch (e) {
+    notify.add(errorMessage(e, 'Erreur lors du vote.'), 'error')
   } finally {
     loading.value     = false
     pendingVote.value = null

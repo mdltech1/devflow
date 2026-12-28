@@ -88,11 +88,11 @@
           </div>
         </div>
 
-        <div v-if="globalError" class="alert-error">
+        <div v-if="errors.global" class="alert-error">
           <svg style="width:16px;height:16px;flex-shrink:0;margin-top:1px" viewBox="0 0 20 20" fill="currentColor">
             <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
           </svg>
-          {{ globalError }}
+          {{ errors.global }}
         </div>
 
         <button type="submit" class="btn-primary btn-full btn-lg" :disabled="loading">
@@ -119,26 +119,23 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { formErrors } from '../utils/errors'
 
 const auth = useAuthStore()
 const router = useRouter()
 
 const form = ref({ name: '', username: '', email: '', password: '', password_confirmation: '' })
 const errors = ref({})
-const globalError = ref('')
 const loading = ref(false)
 
 async function submit() {
   errors.value = {}
-  globalError.value = ''
   loading.value = true
   try {
     await auth.register(form.value)
     router.push('/')
   } catch (e) {
-    const errs = e.response?.data?.errors
-    if (errs) Object.keys(errs).forEach(k => { errors.value[k] = errs[k][0] })
-    else globalError.value = e.response?.data?.message || 'Une erreur est survenue.'
+    errors.value = formErrors(e)
   } finally {
     loading.value = false
   }

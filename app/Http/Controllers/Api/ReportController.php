@@ -3,91 +3,59 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ListReportsRequest;
+use App\Http\Requests\StoreReportRequest;
+use App\Http\Requests\UpdateReportRequest;
+use App\Http\Resources\ReportResource;
 use App\Models\Answer;
 use App\Models\Question;
 use App\Models\Report;
-use Illuminate\Http\Request;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
 
 class ReportController extends Controller
 {
-    private const REASONS = [
-        'spam',
-        'inappropriate',
-        'offensive',
-        'duplicate',
-        'misleading',
-        'other',
-    ];
-
-    public function storeForQuestion(Request $request, Question $question)
+    public function reportQuestion(StoreReportRequest $request, Question $question): Response
     {
-        return $this->store($request, $question);
+        return $this->report($request, $question);
     }
 
-    public function storeForAnswer(Request $request, Answer $answer)
+    public function reportAnswer(StoreReportRequest $request, Answer $answer): Response
     {
-        return $this->store($request, $answer);
+        return $this->report($request, $answer);
     }
 
-    private function store(Request $request, $reportable)
+    public function index(ListReportsRequest $request): AnonymousResourceCollection
     {
-        $data = $request->validate([
-            'reason'  => 'required|in:' . implode(',', self::REASONS),
-            'details' => 'nullable|string|max:500',
-        ]);
+        $reports = Report::with([
+            'user',
+            'reportable' => fn (MorphTo $morphTo) => $morphTo->morphWith([Answer::class => ['question']]),
+        ])
+            ->when($request->validated('status'), fn ($query, string $status) => $query->where('status', $status))
+            ->latest()
+            ->paginate(20);
 
-        $existing = Report::where([
-            'user_id'          => $request->user()->id,
-            'reportable_type'  => get_class($reportable),
-            'reportable_id'    => $reportable->id,
-        ])->first();
-
-        if ($existing) {
-            return response()->json(['message' => 'Vous avez déjà signalé ce contenu.'], 409);
-        }
-
-        Report::create([
-            'user_id'         => $request->user()->id,
-            'reportable_type' => get_class($reportable),
-            'reportable_id'   => $reportable->id,
-            'reason'          => $data['reason'],
-            'details'         => $data['details'] ?? null,
-        ]);
-
-        return response()->json(['message' => 'Signalement enregistré. Merci.'], 201);
+        return ReportResource::collection($reports);
     }
 
-    // Admin endpoints
-
-    public function index(Request $request)
+    public function update(UpdateReportRequest $request, Report $report): ReportResource
     {
-        $query = Report::with(['user', 'reportable'])
-            ->orderByDesc('created_at');
+        $report->update($request->validated());
 
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-
-        $reports = $query->paginate(20);
-
-        return response()->json([
-            'data' => $reports->items(),
-            'meta' => [
-                'total'        => $reports->total(),
-                'current_page' => $reports->currentPage(),
-                'last_page'    => $reports->lastPage(),
-            ],
-        ]);
+        return new ReportResource($report);
     }
 
-    public function update(Request $request, Report $report)
+    private function report(StoreReportRequest $request, Question|Answer $post): Response
     {
-        $data = $request->validate([
-            'status' => 'required|in:pending,reviewed,dismissed',
-        ]);
+        $report = Report::firstOrCreate([
+            'user_id' => $request->user()->id,
+            'reportable_type' => $post->getMorphClass(),
+            'reportable_id' => $post->id,
+        ], $request->validated());
 
-        $report->update(['status' => $data['status']]);
+        abort_unless($report->wasRecentlyCreated, 409, 'Vous avez déjà signalé ce contenu.');
 
-        return response()->json($report);
+        return response()->noContent(201);
     }
 }

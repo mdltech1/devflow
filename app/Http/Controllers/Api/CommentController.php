@@ -3,51 +3,41 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\CommentRequest;
+use App\Http\Resources\CommentResource;
 use App\Models\Answer;
 use App\Models\Comment;
 use App\Models\Question;
-use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 class CommentController extends Controller
 {
-    public function storeForQuestion(Request $request, Question $question)
+    public function commentQuestion(CommentRequest $request, Question $question): CommentResource
     {
-        return $this->store($request, $question);
+        return $this->comment($request, $question);
     }
 
-    public function storeForAnswer(Request $request, Answer $answer)
+    public function commentAnswer(CommentRequest $request, Answer $answer): CommentResource
     {
-        return $this->store($request, $answer);
+        return $this->comment($request, $answer);
     }
 
-    private function store(Request $request, $commentable)
+    public function destroy(Comment $comment): Response
     {
-        $data = $request->validate(['body' => 'required|string|min:5|max:600']);
+        $this->authorize('delete', $comment);
 
-        $comment = $commentable->comments()->create([
+        $comment->delete();
+
+        return response()->noContent();
+    }
+
+    private function comment(CommentRequest $request, Question|Answer $post): CommentResource
+    {
+        $comment = $post->comments()->create([
             'user_id' => $request->user()->id,
-            'body'    => $data['body'],
+            'body' => $request->validated('body'),
         ]);
 
-        return response()->json([
-            'id'         => $comment->id,
-            'body'       => $comment->body,
-            'created_at' => $comment->created_at,
-            'user'       => [
-                'id'         => $request->user()->id,
-                'name'       => $request->user()->name,
-                'username'   => $request->user()->username,
-                'avatar_url' => $request->user()->avatar_url,
-            ],
-        ], 201);
-    }
-
-    public function destroy(Request $request, Comment $comment)
-    {
-        if ($comment->user_id !== $request->user()->id) {
-            return response()->json(['message' => 'Non autorisé.'], 403);
-        }
-        $comment->delete();
-        return response()->json(null, 204);
+        return new CommentResource($comment->load('user'));
     }
 }

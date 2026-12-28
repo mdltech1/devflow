@@ -71,25 +71,7 @@
           <div class="form-group">
             <label class="form-label">Tags</label>
             <p class="form-hint">Ajoutez jusqu'à 5 tags pour décrire les technologies concernées.</p>
-            <div class="tag-input-pills" @click="$el.querySelector('.tag-input')?.focus()">
-              <span v-for="(tag, i) in form.tags" :key="i" class="tag-pill tag-pill--removable" :style="{'--tag-color': '#6366f1'}">
-                {{ tag }}
-                <button type="button" @click.stop="removeTag(i)">×</button>
-              </span>
-              <input
-                v-if="form.tags.length < 5"
-                v-model="tagInput"
-                class="tag-input"
-                placeholder="Ajouter un tag et appuyer sur Entrée..."
-                @keydown.enter.prevent="addTag"
-                @keydown.comma.prevent="addTag"
-                @keydown.backspace="onTagBackspace"
-                list="tag-suggestions"
-              />
-              <datalist id="tag-suggestions">
-                <option v-for="s in tagSuggestions" :key="s" :value="s" />
-              </datalist>
-            </div>
+            <TagInput v-model="form.tags" />
             <span v-if="errors.tags" class="form-error">{{ errors.tags }}</span>
           </div>
         </div>
@@ -103,7 +85,7 @@
           <RouterLink to="/" class="btn-ghost">Annuler</RouterLink>
         </div>
 
-        <div v-if="submitError" class="alert-error" style="margin-top:12px">{{ submitError }}</div>
+        <div v-if="errors.global" class="alert-error" style="margin-top:12px">{{ errors.global }}</div>
       </form>
 
       <!-- Tips sidebar -->
@@ -153,34 +135,18 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import TagInput from '../components/TagInput.vue'
 import MarkdownRenderer from '../components/MarkdownRenderer.vue'
 import api from '../api'
+import { formErrors } from '../utils/errors'
 
 const router = useRouter()
 const form = ref({ title: '', body: '', tags: [] })
 const errors = ref({})
 const submitting = ref(false)
-const submitError = ref('')
-const tagInput = ref('')
-const tagSuggestions = ref([])
 const bodyRef = ref(null)
-
-onMounted(async () => {
-  try {
-    const { data } = await api.get('/tags', { params: { per_page: 50 } })
-    tagSuggestions.value = data.data.map(t => t.name)
-  } catch {}
-})
-
-function addTag() {
-  const t = tagInput.value.trim().toLowerCase().replace(/[^a-z0-9-+#.]/g, '')
-  if (t && !form.value.tags.includes(t) && form.value.tags.length < 5) form.value.tags.push(t)
-  tagInput.value = ''
-}
-function removeTag(i) { form.value.tags.splice(i, 1) }
-function onTagBackspace() { if (!tagInput.value && form.value.tags.length) form.value.tags.pop() }
 
 function insert(before, after) {
   const el = bodyRef.value
@@ -195,8 +161,7 @@ function insertBlock(before, after) {
 }
 
 async function submit() {
-  errors.value = {}; submitError.value = ''
-  if (tagInput.value.trim()) addTag()
+  errors.value = {}
   if (form.value.title.length < 15) { errors.value.title = 'Le titre doit comporter au moins 15 caractères.'; return }
   if (form.value.body.length < 30)  { errors.value.body  = 'La description doit comporter au moins 30 caractères.'; return }
   if (!form.value.tags.length)      { errors.value.tags  = 'Ajoutez au moins un tag.'; return }
@@ -205,9 +170,7 @@ async function submit() {
     const { data } = await api.post('/questions', form.value)
     router.push({ name: 'question', params: { slug: data.slug } })
   } catch (e) {
-    const errs = e.response?.data?.errors
-    if (errs) Object.keys(errs).forEach(k => { errors.value[k] = errs[k][0] })
-    else submitError.value = e.response?.data?.message || 'Une erreur est survenue.'
+    errors.value = formErrors(e)
   } finally { submitting.value = false }
 }
 </script>

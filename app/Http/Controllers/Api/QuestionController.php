@@ -3,215 +3,94 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ListQuestionsRequest;
+use App\Http\Requests\StoreQuestionRequest;
+use App\Http\Requests\UpdateQuestionRequest;
+use App\Http\Resources\QuestionResource;
 use App\Models\Question;
-use App\Models\Tag;
+use App\Models\User;
 use App\Services\BadgeService;
+use App\Services\QuestionService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
 
 class QuestionController extends Controller
 {
-    public function index(Request $request)
-    {
-        $query = Question::with(['user', 'tags'])
-            ->withCount('answers');
+    public function __construct(private readonly QuestionService $questions) {}
 
-        if ($request->filled('q')) {
-            $query->where(function ($q) use ($request) {
-                $q->where('title', 'like', '%' . $request->q . '%')
-                  ->orWhere('body', 'like', '%' . $request->q . '%');
-            });
+    public function index(ListQuestionsRequest $request): AnonymousResourceCollection
+    {
+        $questions = Question::with(['user', 'tags'])
+            ->when($request->validated('q'), fn (Builder $query, string $term) => $query->search($term))
+            ->when($request->validated('tag'), fn (Builder $query, string $slug) => $query->taggedWith($slug))
+            ->sortedBy($request->validated('sort'))
+            ->paginate($request->validated('per_page') ?? 15);
+
+        return QuestionResource::collection($questions);
+    }
+
+    public function show(Request $request, Question $question, BadgeService $badges): QuestionResource
+    {
+        // Une visite n'est pas une activité : updated_at reste inchangé.
+        Question::withoutTimestamps(fn () => $question->increment('views'));
+
+        $question->load(['user', 'tags', 'comments.user', 'answers.user', 'answers.comments.user']);
+        $badges->checkAndAwardForViews($question);
+
+        // Route publique : le token est facultatif.
+        if ($viewer = $request->user('sanctum')) {
+            $this->loadViewerState($question, $viewer);
         }
 
-        if ($request->filled('tag')) {
-            $query->whereHas('tags', fn($q) => $q->where('slug', $request->tag));
-        }
-
-        $sort = $request->get('sort', 'newest');
-        match ($sort) {
-            'votes'    => $query->orderByDesc('votes_count'),
-            'unanswered' => $query->where('answers_count', 0)->orderByDesc('created_at'),
-            'active'   => $query->orderByDesc('updated_at'),
-            default    => $query->orderByDesc('created_at'),
-        };
-
-        $questions = $query->paginate(15);
-
-        return response()->json([
-            'data' => $questions->items(),
-            'meta' => [
-                'total'        => $questions->total(),
-                'current_page' => $questions->currentPage(),
-                'last_page'    => $questions->lastPage(),
-                'per_page'     => $questions->perPage(),
-            ],
-        ]);
+        return new QuestionResource($question);
     }
 
-    public function store(Request $request)
+    public function store(StoreQuestionRequest $request): QuestionResource
     {
-        $data = $request->validate([
-            'title' => 'required|string|min:15|max:255',
-            'body'  => 'required|string|min:30',
-            'tags'  => 'required|array|min:1|max:5',
-            'tags.*' => 'string|max:35',
-        ]);
+        $question = $this->questions->create($request->user(), $request->validated());
 
-        $question = DB::transaction(function () use ($data, $request) {
-            $question = Question::create([
-                'user_id' => $request->user()->id,
-                'title'   => $data['title'],
-                'body'    => $data['body'],
-            ]);
-
-            $tagIds = collect($data['tags'])->map(function ($name) {
-                return Tag::firstOrCreate(
-                    ['slug' => \Illuminate\Support\Str::slug($name)],
-                    ['name' => $name, 'color' => $this->randomColor()]
-                )->id;
-            });
-
-            $question->tags()->sync($tagIds);
-
-            Tag::whereIn('id', $tagIds)->increment('questions_count');
-
-            return $question;
-        });
-
-        app(BadgeService::class)->checkAndAwardForQuestion($request->user());
-
-        return response()->json($this->questionResource($question->load(['user', 'tags'])), 201);
+        return new QuestionResource($question->load(['user', 'tags']));
     }
 
-    public function show(string $slug)
-    {
-        $question = Question::with(['user', 'tags', 'answers.user', 'answers.comments.user', 'comments.user'])
-            ->where('slug', $slug)
-            ->firstOrFail();
-
-        $question->increment('views');
-
-        app(BadgeService::class)->checkAndAwardForViews($question->user, $question);
-
-        return response()->json($this->questionResource($question));
-    }
-
-    public function update(Request $request, Question $question)
+    public function update(UpdateQuestionRequest $request, Question $question): QuestionResource
     {
         $this->authorize('update', $question);
 
-        $data = $request->validate([
-            'title' => 'sometimes|string|min:15|max:255',
-            'body'  => 'sometimes|string|min:30',
-            'tags'  => 'sometimes|array|min:1|max:5',
-            'tags.*' => 'string|max:35',
-        ]);
+        $this->questions->update($question, $request->validated());
 
-        $question->update($data);
-
-        if (isset($data['tags'])) {
-            $tagIds = collect($data['tags'])->map(function ($name) {
-                return Tag::firstOrCreate(
-                    ['slug' => \Illuminate\Support\Str::slug($name)],
-                    ['name' => $name, 'color' => $this->randomColor()]
-                )->id;
-            });
-            $question->tags()->sync($tagIds);
-        }
-
-        return response()->json($this->questionResource($question->load(['user', 'tags'])));
+        return new QuestionResource($question->load(['user', 'tags']));
     }
 
-    public function destroy(Question $question)
+    public function destroy(Question $question): Response
     {
         $this->authorize('delete', $question);
 
-        $tagIds = $question->tags()->pluck('tags.id');
-        $question->delete();
-        Tag::whereIn('id', $tagIds)->where('questions_count', '>', 0)->decrement('questions_count');
+        $this->questions->delete($question);
 
-        return response()->json(null, 204);
+        return response()->noContent();
     }
 
-    public function related(Question $question)
+    /** Questions partageant au moins un tag, les mieux notées d'abord. */
+    public function related(Question $question): AnonymousResourceCollection
     {
-        $tagIds = $question->tags->pluck('id');
-
         $related = Question::with(['user', 'tags'])
-            ->withCount('answers')
-            ->whereHas('tags', fn($q) => $q->whereIn('tags.id', $tagIds))
-            ->where('id', '!=', $question->id)
+            ->whereHas('tags', fn (Builder $query) => $query->whereKey($question->tags()->pluck('tags.id')))
+            ->whereKeyNot($question->id)
             ->orderByDesc('votes_count')
             ->limit(5)
             ->get();
 
-        return response()->json($related);
+        return QuestionResource::collection($related);
     }
 
-    private function questionResource(Question $q): array
+    /** Charge les votes et le favori du visiteur, et uniquement les siens. */
+    private function loadViewerState(Question $question, User $viewer): void
     {
-        return [
-            'id'                 => $q->id,
-            'title'              => $q->title,
-            'slug'               => $q->slug,
-            'body'               => $q->body,
-            'votes_count'        => $q->votes_count,
-            'answers_count'      => $q->answers_count,
-            'views'              => $q->views,
-            'is_closed'          => $q->is_closed,
-            'accepted_answer_id' => $q->accepted_answer_id,
-            'created_at'         => $q->created_at,
-            'updated_at'         => $q->updated_at,
-            'user'               => $q->relationLoaded('user') ? $this->userMini($q->user) : null,
-            'tags'               => $q->relationLoaded('tags') ? $q->tags->map(fn($t) => [
-                'id'    => $t->id,
-                'name'  => $t->name,
-                'slug'  => $t->slug,
-                'color' => $t->color,
-            ]) : [],
-            'answers'            => $q->relationLoaded('answers') ? $q->answers->map(fn($a) => $this->answerMini($a)) : [],
-            'comments'           => $q->relationLoaded('comments') ? $q->comments->map(fn($c) => $this->commentMini($c)) : [],
-        ];
-    }
+        $ownVotes = fn ($query) => $query->where('user_id', $viewer->id);
 
-    private function answerMini($a): array
-    {
-        return [
-            'id'          => $a->id,
-            'body'        => $a->body,
-            'votes_count' => $a->votes_count,
-            'is_accepted' => $a->is_accepted,
-            'created_at'  => $a->created_at,
-            'updated_at'  => $a->updated_at,
-            'user'        => $this->userMini($a->user),
-            'comments'    => $a->relationLoaded('comments') ? $a->comments->map(fn($c) => $this->commentMini($c)) : [],
-        ];
-    }
-
-    private function commentMini($c): array
-    {
-        return [
-            'id'         => $c->id,
-            'body'       => $c->body,
-            'created_at' => $c->created_at,
-            'user'       => $this->userMini($c->user),
-        ];
-    }
-
-    private function userMini($u): array
-    {
-        return [
-            'id'         => $u->id,
-            'name'       => $u->name,
-            'username'   => $u->username,
-            'avatar_url' => $u->avatar_url,
-            'reputation' => $u->reputation,
-        ];
-    }
-
-    private function randomColor(): string
-    {
-        $colors = ['#6366f1', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#3b82f6', '#ef4444', '#14b8a6'];
-        return $colors[array_rand($colors)];
+        $question->load(['votes' => $ownVotes, 'answers.votes' => $ownVotes]);
+        $question->loadExists(['bookmarkedBy as is_bookmarked' => fn ($query) => $query->whereKey($viewer->id)]);
     }
 }

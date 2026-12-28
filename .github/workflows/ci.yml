@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: PHP ${{ matrix.php }} / ${{ matrix.db }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.4']
+        db: [sqlite]
+        include:
+          - php: '8.3'
+            db: pgsql
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: devflow
+          POSTGRES_PASSWORD: ci-only
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: gd, pdo_sqlite, pdo_pgsql
+          coverage: none
+      - run: composer install --prefer-dist --no-interaction --no-progress
+      - run: cp .env.example .env && php artisan key:generate
+      - name: Style et analyse statique
+        run: composer lint
+      - name: Tests
+        run: php artisan test
+        env: ${{ matrix.db == 'pgsql' && fromJSON('{"DB_CONNECTION":"pgsql","DB_HOST":"127.0.0.1","DB_DATABASE":"devflow","DB_USERNAME":"postgres","DB_PASSWORD":"ci-only"}') || fromJSON('{}') }}
+      - name: Vulnérabilités connues
+        run: composer audit
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --omit=dev
+
+  docker:
+    name: Image de production
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -t devflow .
+      - name: Démarrage et vérification
+        run: |
+          docker run -d --name devflow -p 8080:8080 -e APP_KEY="base64:$(openssl rand -base64 32)" devflow
+          curl --retry 20 --retry-delay 2 --retry-all-errors -fsS http://localhost:8080/up > /dev/null
+          curl -fsS http://localhost:8080/ | grep 'id="app"'
+          curl -fsS http://localhost:8080/api/stats | grep '"tags":12'
+      - if: failure()
+        run: docker logs devflow

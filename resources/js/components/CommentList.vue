@@ -6,7 +6,7 @@
         <span class="comment-sep">–</span>
         <RouterLink :to="`/users/${comment.user?.username}`" class="comment-author">{{ comment.user?.name }}</RouterLink>
         <span class="comment-date">{{ timeAgo(comment.created_at) }}</span>
-        <button v-if="auth.user?.id === comment.user?.id" class="comment-delete" @click="askDelete(comment.id)">×</button>
+        <button v-if="auth.canDelete(comment)" class="comment-delete" aria-label="Supprimer le commentaire" @click="askDelete(comment.id)">×</button>
       </div>
     </div>
     <div v-if="auth.isAuthenticated" class="comment-add">
@@ -35,15 +35,18 @@ import { ref } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import ConfirmModal from './ConfirmModal.vue'
 import api from '../api'
+import { errorMessage } from '../utils/errors'
+import { timeAgo } from '../utils/format'
+import { useNotificationsStore } from '../stores/notifications'
 
 const props = defineProps({
-  comments: { type: Array, default: () => [] },
-  type: String,
-  parentId: Number,
+  type: { type: String, required: true },
+  parentId: { type: Number, required: true },
 })
-const emit = defineEmits(['added'])
+const comments = defineModel({ type: Array, default: () => [] })
 
 const auth = useAuthStore()
+const notify = useNotificationsStore()
 const showForm = ref(false)
 const body = ref('')
 
@@ -60,10 +63,11 @@ async function confirmDelete() {
   modalLoading.value = true
   try {
     await api.delete(`/comments/${pendingDeleteId.value}`)
-    const idx = props.comments.findIndex(c => c.id === pendingDeleteId.value)
-    if (idx !== -1) props.comments.splice(idx, 1)
+    comments.value = comments.value.filter(c => c.id !== pendingDeleteId.value)
     modalOpen.value = false
-  } catch {
+  } catch (e) {
+    notify.add(errorMessage(e, 'Suppression impossible.'), 'error')
+  } finally {
     modalLoading.value = false
   }
 }
@@ -75,18 +79,11 @@ async function addComment() {
       ? `/questions/${props.parentId}/comments`
       : `/answers/${props.parentId}/comments`
     const { data } = await api.post(endpoint, { body: body.value })
-    emit('added', data)
+    comments.value = [...comments.value, data]
     body.value = ''
     showForm.value = false
-  } catch {}
-}
-
-
-function timeAgo(d) {
-  const diff = Date.now() - new Date(d).getTime()
-  const m = Math.floor(diff / 60000)
-  if (m < 1) return 'à l\'instant'
-  if (m < 60) return `il y a ${m}min`
-  return `il y a ${Math.floor(m / 60)}h`
+  } catch (e) {
+    notify.add(errorMessage(e, 'Commentaire non publié.'), 'error')
+  }
 }
 </script>

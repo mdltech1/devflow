@@ -3,17 +3,29 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 
+/**
+ * @property int $value 1 (positif) ou -1 (négatif)
+ */
 class Vote extends Model
 {
-    protected $fillable = ['user_id', 'votable_id', 'votable_type', 'value'];
+    protected $fillable = ['user_id', 'value'];
 
-    public function user()
+    protected function casts(): array
+    {
+        return ['value' => 'integer'];
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
-    public function votable()
+    /** @return MorphTo<Model, $this> */
+    public function votable(): MorphTo
     {
         return $this->morphTo();
     }

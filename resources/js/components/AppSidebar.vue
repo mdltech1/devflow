@@ -69,13 +69,12 @@ function goHome() { router.push('/') }
 
 onMounted(async () => {
   try {
-    const [tagsRes, questionsRes] = await Promise.all([
+    const [tagsRes, statsRes] = await Promise.all([
       api.get('/tags/popular'),
-      api.get('/questions', { params: { per_page: 1 } }),
+      api.get('/stats'),
     ])
     popularTags.value = tagsRes.data.slice(0, 10)
-    stats.value.questions = questionsRes.data.meta?.total ?? null
-    stats.value.tags = tagsRes.data.length ?? null
-  } catch {}
+    stats.value = statsRes.data
+  } catch { /* bloc secondaire : masqué si indisponible */ }
 })
 </script>

@@ -6,14 +6,14 @@
       <div class="hero-content">
         <div class="hero-badge">
           <span class="hero-badge-dot"></span>
-          Communauté active
+          Communauté francophone
         </div>
         <h1 class="hero-title">
           Trouvez des réponses,<br>
           <span class="hero-title-accent">partagez votre savoir.</span>
         </h1>
         <p class="hero-subtitle">
-          Des milliers de développeurs posent et répondent à des questions chaque jour.
+          Posez vos questions techniques et aidez d'autres développeurs à avancer.
           Rejoignez la communauté DevFlow.
         </p>
         <div class="hero-actions">
@@ -28,17 +28,17 @@
         </div>
         <div class="hero-stats">
           <div class="hero-stat">
-            <span class="hero-stat-value">{{ meta.total ?? '…' }}</span>
+            <span class="hero-stat-value">{{ stats.questions ?? '…' }}</span>
             <span class="hero-stat-label">Questions</span>
           </div>
           <div class="hero-stat-divider"></div>
           <div class="hero-stat">
-            <span class="hero-stat-value">{{ popularTags.length ? '12+' : '…' }}</span>
+            <span class="hero-stat-value">{{ stats.tags ?? '…' }}</span>
             <span class="hero-stat-label">Technologies</span>
           </div>
           <div class="hero-stat-divider"></div>
           <div class="hero-stat">
-            <span class="hero-stat-value">5</span>
+            <span class="hero-stat-value">{{ stats.members ?? '…' }}</span>
             <span class="hero-stat-label">Membres</span>
           </div>
         </div>
@@ -243,6 +243,7 @@ const auth   = useAuthStore()
 const questions    = ref([])
 const hotQuestions = ref([])
 const popularTags  = ref([])
+const stats = ref({})
 const loading = ref(true)
 const meta = ref({ total: 0, current_page: 1, last_page: 1, per_page: 15 })
 
@@ -271,13 +272,15 @@ async function fetchQuestions(page = 1) {
 
 async function fetchRail() {
   try {
-    const [hotRes, tagsRes] = await Promise.all([
+    const [hotRes, tagsRes, statsRes] = await Promise.all([
       api.get('/questions', { params: { sort: 'votes', per_page: 5 } }),
       api.get('/tags/popular'),
+      api.get('/stats'),
     ])
     hotQuestions.value = hotRes.data.data.slice(0, 5)
     popularTags.value  = tagsRes.data.slice(0, 10)
-  } catch {}
+    stats.value        = statsRes.data
+  } catch { /* bloc secondaire : masqué si indisponible */ }
 }
 
 function setSort(val) {
