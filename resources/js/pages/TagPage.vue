@@ -48,11 +48,13 @@
       </div>
     </template>
   </div>
+  <NotFoundPage v-else />
 </template>
 
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
+import NotFoundPage from './NotFoundPage.vue'
 import api from '../api'
 import { useAuthStore } from '../stores/auth'
 import QuestionCard from '../components/QuestionCard.vue'
@@ -79,6 +81,7 @@ async function loadTag() {
     const { data } = await api.get(`/tags/${route.params.slug}`)
     tag.value = data
     await loadQuestions()
+  } catch { /* tag absent : page 404 */
   } finally {
     loading.value = false
   }
@@ -103,5 +106,4 @@ function setSort(value) {
 }
 
 onMounted(loadTag)
-watch(() => route.params.slug, loadTag)
 </script>

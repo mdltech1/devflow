@@ -46,29 +46,25 @@ class VoteController extends Controller
                 'votable_type' => get_class($votable),
             ])->first();
 
-            if ($existing) {
-                if ($existing->value === $value) {
-                    // Remove vote
-                    $votable->decrement('votes_count', $value);
-                    $this->updateReputation($votable, $type, -$value);
-                    $existing->delete();
-                } else {
-                    // Switch vote
-                    $votable->increment('votes_count', $value * 2);
-                    $this->updateReputation($votable, $type, $value * 2);
-                    $existing->update(['value' => $value]);
-                }
+            // 0 = pas de vote ; revoter la même valeur annule le vote.
+            $old = $existing->value ?? 0;
+            $new = $old === $value ? 0 : $value;
+
+            if ($new === 0) {
+                $existing->delete();
+            } elseif ($existing) {
+                $existing->update(['value' => $new]);
             } else {
-                // New vote
                 Vote::create([
                     'user_id'      => $userId,
                     'votable_id'   => $votable->id,
                     'votable_type' => get_class($votable),
-                    'value'        => $value,
+                    'value'        => $new,
                 ]);
-                $votable->increment('votes_count', $value);
-                $this->updateReputation($votable, $type, $value);
             }
+
+            $votable::withoutTimestamps(fn () => $votable->increment('votes_count', $new - $old));
+            $votable->user()->increment('reputation', $this->points($type, $new) - $this->points($type, $old));
         });
 
         $votable->refresh();
@@ -89,20 +85,12 @@ class VoteController extends Controller
         ]);
     }
 
-    private function updateReputation($votable, string $type, int $direction): void
+    private function points(string $type, int $vote): int
     {
-        if ($type === 'question') {
-            $points = $direction > 0
-                ? self::REP_QUESTION_UPVOTE * abs($direction)
-                : self::REP_QUESTION_DOWNVOTE * abs($direction);
-        } else {
-            $points = $direction > 0
-                ? self::REP_ANSWER_UPVOTE * abs($direction)
-                : self::REP_ANSWER_DOWNVOTE * abs($direction);
-        }
-
-        // Clamp so reputation never goes below 1
-        $votable->user()->increment('reputation', $points);
-        $votable->user()->where('reputation', '<', 1)->update(['reputation' => 1]);
+        return match (true) {
+            $vote > 0 => $type === 'question' ? self::REP_QUESTION_UPVOTE : self::REP_ANSWER_UPVOTE,
+            $vote < 0 => $type === 'question' ? self::REP_QUESTION_DOWNVOTE : self::REP_ANSWER_DOWNVOTE,
+            default   => 0,
+        };
     }
 }

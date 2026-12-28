@@ -22,6 +22,7 @@ DevFlow est une application web de questions-réponses inspirée de Stack Overfl
 14. [Système de signalement](#14-système-de-signalement)
 15. [Sécurité](#15-sécurité)
 16. [Commandes utiles](#16-commandes-utiles)
+17. [Mise en production](#17-mise-en-production)
 
 ---
 
@@ -151,14 +152,11 @@ APP_URL=http://localhost:8000
 DB_CONNECTION=sqlite
 DB_DATABASE=/chemin/absolu/vers/database/database.sqlite
 
-# Sanctum — domaines autorisés pour les cookies de session
-SANCTUM_STATEFUL_DOMAINS=localhost:8000,localhost:5173
-
 # Stockage des avatars uploadés
 FILESYSTEM_DISK=public
 ```
 
-> En production, passer `APP_ENV=production`, `APP_DEBUG=false`, et configurer `SANCTUM_STATEFUL_DOMAINS` avec le domaine réel.
+> En production, passer `APP_ENV=production`, `APP_DEBUG=false` et `APP_URL` avec l'adresse réelle (voir [Mise en production](#17-mise-en-production)).
 
 ---
 
@@ -684,7 +682,7 @@ Affichage, ajout et suppression de commentaires. La suppression passe par `Confi
 
 ### `MarkdownRenderer.vue`
 
-Rendu Markdown via une implémentation légère avec highlight.js pour les blocs de code. Prend le contenu brut en prop et retourne du HTML sécurisé.
+Rendu Markdown via `markdown-it`, avec highlight.js pour les blocs de code. Prend le contenu brut en prop et retourne du HTML sécurisé.
 
 ### `ConfirmModal.vue`
 
@@ -812,11 +810,11 @@ Les badges sont attribués automatiquement par `app/Services/BadgeService.php` a
 ### Promouvoir un utilisateur en administrateur
 
 ```bash
-php artisan tinker
+php artisan user:admin admin@example.com            # donner les droits
+php artisan user:admin admin@example.com --revoke   # les retirer
 ```
-```php
-App\Models\User::where('email', 'admin@example.com')->update(['is_admin' => true]);
-```
+
+Un administrateur peut supprimer les questions, réponses et commentaires de tous les membres.
 
 ---
 
@@ -825,13 +823,13 @@ App\Models\User::where('email', 'admin@example.com')->update(['is_admin' => true
 | Mécanisme | Implémentation |
 |---|---|
 | **Authentification** | Laravel Sanctum — tokens Bearer, `Authorization: Bearer <token>` |
-| **Autorisation** | Laravel Policies (`QuestionPolicy`, `AnswerPolicy`) — seul le propriétaire peut modifier/supprimer |
+| **Autorisation** | Laravel Policies (`QuestionPolicy`, `AnswerPolicy`) — seul le propriétaire peut modifier ; le propriétaire ou un admin peut supprimer |
 | **Accès admin** | Middleware `EnsureUserIsAdmin` sur les routes `/admin/*` |
 | **Rate limiting** | Par IP pour `auth`, par `user_id` ou IP pour les autres groupes |
 | **Validation** | Règles Laravel sur tous les inputs (`required`, `min`, `max`, `unique`, `in`, `url`, etc.) |
 | **Vote auto-infligé** | Vérifié côté serveur — retourne 403 |
 | **Signalement dupliqué** | Contrainte unique en base + contrôle avant insertion (409 si doublon) |
-| **XSS** | Pas de `v-html` sur des données brutes non contrôlées |
+| **XSS** | Markdown rendu par `markdown-it` avec `html: false` (HTML échappé, liens `javascript:` refusés) + en-tête CSP en production |
 | **CSRF** | Non applicable — authentification pure Bearer token sans cookies de session |
 | **Tokens expirés** | Intercepteur Axios redirige vers `/login` sur réponse 401 |
 
@@ -868,6 +866,28 @@ composer run test
 # Lier le stockage public (pour les avatars uploadés)
 php artisan storage:link
 ```
+
+---
+
+## 17. Mise en production
+
+Le `Dockerfile` construit une image complète (assets, PHP, serveur web). Au démarrage, `docker/start.sh` exécute les migrations, crée les badges et les tags de base, puis lance le serveur. Les comptes de démonstration ne sont jamais créés en production.
+
+L'hébergeur doit fournir :
+
+1. **Un volume persistant monté sur `/data`** : il contient la base SQLite et les avatars. Sans lui, tout est perdu à chaque redéploiement.
+2. **Une seule instance** de l'application tant que SQLite est utilisé.
+3. **Les variables d'environnement** :
+
+| Variable | Valeur |
+|---|---|
+| `APP_KEY` | résultat de `php artisan key:generate --show` (à garder secret et ne plus changer) |
+| `APP_URL` | adresse publique, ex. `https://devflow.example.com` |
+| `PORT` | fournie par la plupart des plateformes, sinon `8080` |
+
+Contrôle de santé : `GET /up`. Pour PostgreSQL, définir `DB_CONNECTION=pgsql` et `DB_URL` ; le volume reste nécessaire pour les avatars.
+
+Après l'ouverture, inscrivez-vous sur le site puis lancez dans le conteneur : `php artisan user:admin votre@email`.
 
 ---
 

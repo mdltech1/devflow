@@ -65,6 +65,8 @@
 </template>
 
 <script setup>
+import { timeAgo } from '../utils/format'
+
 defineProps({ question: Object })
 
 function excerpt(body) {
@@ -76,18 +78,5 @@ function formatViews(n) {
   if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M'
   if (n >= 1000)    return (n / 1000).toFixed(1) + 'k'
   return n
-}
-
-function timeAgo(dateStr) {
-  const diff = Date.now() - new Date(dateStr).getTime()
-  const m = Math.floor(diff / 60000)
-  if (m < 1)   return 'à l\'instant'
-  if (m < 60)  return `il y a ${m}min`
-  const h = Math.floor(m / 60)
-  if (h < 24)  return `il y a ${h}h`
-  const d = Math.floor(h / 24)
-  if (d < 30)  return `il y a ${d}j`
-  if (d < 365) return `il y a ${Math.floor(d / 30)}mois`
-  return new Date(dateStr).toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' })
 }
 </script>

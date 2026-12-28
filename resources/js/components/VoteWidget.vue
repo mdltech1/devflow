@@ -82,8 +82,8 @@ async function vote(value) {
     const { data } = await api.post(endpoint, { value })
     localVotes.value = data.votes_count
     userVote.value   = data.user_vote
-  } catch {
-    notify.add('Erreur lors du vote.', 'error')
+  } catch (e) {
+    notify.add(e.response?.data?.message || 'Erreur lors du vote.', 'error')
   } finally {
     loading.value     = false
     pendingVote.value = null

@@ -26,13 +26,22 @@ class Question extends Model
         static::creating(function ($question) {
             $question->slug = static::generateSlug($question->title);
         });
+        static::deleting(function ($question) {
+            $question->answers()->get()->each->delete();
+            $question->comments()->delete();
+            $question->votes()->delete();
+            Report::resolveFor($question);
+        });
     }
 
     public static function generateSlug(string $title): string
     {
-        $slug = Str::slug($title);
-        $count = static::where('slug', 'like', "{$slug}%")->count();
-        return $count ? "{$slug}-{$count}" : $slug;
+        $base = Str::limit(Str::slug($title), 200, '') ?: 'question';
+        $slug = $base;
+        for ($i = 1; static::where('slug', $slug)->exists(); $i++) {
+            $slug = "{$base}-{$i}";
+        }
+        return $slug;
     }
 
     public function user()

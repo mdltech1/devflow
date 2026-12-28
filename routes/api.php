@@ -38,6 +38,11 @@ Route::middleware('throttle:api')->group(function () {
     Route::get('/users/{username}/questions', [UserController::class, 'questions']);
     Route::get('/users/{username}/answers',   [UserController::class, 'answers']);
     Route::get('/users/{user}/badges',        [BadgeController::class, 'userBadges']);
+    Route::get('/stats', fn () => response()->json([
+        'questions' => \App\Models\Question::count(),
+        'tags'      => \App\Models\Tag::count(),
+        'members'   => \App\Models\User::count(),
+    ]));
     Route::get('/badges',                     [BadgeController::class, 'index']);
 });
 

@@ -7,7 +7,6 @@ use App\Models\Question;
 use App\Models\Tag;
 use App\Models\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Str;
 
 class DatabaseSeeder extends Seeder
 {
@@ -31,8 +30,13 @@ class DatabaseSeeder extends Seeder
         ];
 
         $tags = collect($tagData)->map(fn($t) =>
-            Tag::create(array_merge($t, ['slug' => Str::slug($t['name'])]))
+            Tag::firstOrCreate(['slug' => Tag::slugFor($t['name'])], $t)
         );
+
+        // Les comptes de démonstration ont un mot de passe connu : jamais en production.
+        if (app()->isProduction()) {
+            return;
+        }
 
         $users = collect([
             ['name' => 'Alice Martin',  'username' => 'alice',      'email' => 'alice@devflow.io',  'reputation' => 4521, 'bio' => 'Développeuse full-stack passionnée par Vue.js et Laravel.', 'location' => 'Paris, France'],

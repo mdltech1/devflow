@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Answer;
 use App\Models\Question;
 use App\Models\Tag;
 use App\Services\BadgeService;
@@ -18,8 +19,8 @@ class QuestionController extends Controller
 
         if ($request->filled('q')) {
             $query->where(function ($q) use ($request) {
-                $q->where('title', 'like', '%' . $request->q . '%')
-                  ->orWhere('body', 'like', '%' . $request->q . '%');
+                $q->whereLike('title', '%' . $request->q . '%')
+                  ->orWhereLike('body', '%' . $request->q . '%');
             });
         }
 
@@ -35,7 +36,7 @@ class QuestionController extends Controller
             default    => $query->orderByDesc('created_at'),
         };
 
-        $questions = $query->paginate(15);
+        $questions = $query->paginate(max(1, min(50, $request->integer('per_page', 15))));
 
         return response()->json([
             'data' => $questions->items(),
@@ -52,9 +53,9 @@ class QuestionController extends Controller
     {
         $data = $request->validate([
             'title' => 'required|string|min:15|max:255',
-            'body'  => 'required|string|min:30',
+            'body'  => 'required|string|min:30|max:30000',
             'tags'  => 'required|array|min:1|max:5',
-            'tags.*' => 'string|max:35',
+            'tags.*' => 'required|string|max:35|regex:/[a-z0-9]/i',
         ]);
 
         $question = DB::transaction(function () use ($data, $request) {
@@ -64,16 +65,9 @@ class QuestionController extends Controller
                 'body'    => $data['body'],
             ]);
 
-            $tagIds = collect($data['tags'])->map(function ($name) {
-                return Tag::firstOrCreate(
-                    ['slug' => \Illuminate\Support\Str::slug($name)],
-                    ['name' => $name, 'color' => $this->randomColor()]
-                )->id;
-            });
-
+            $tagIds = Tag::idsFor($data['tags']);
             $question->tags()->sync($tagIds);
-
-            Tag::whereIn('id', $tagIds)->increment('questions_count');
+            Tag::refreshCounts($tagIds);
 
             return $question;
         });
@@ -89,11 +83,12 @@ class QuestionController extends Controller
             ->where('slug', $slug)
             ->firstOrFail();
 
-        $question->increment('views');
+        // Une simple visite ne doit pas compter comme une activité.
+        Question::withoutTimestamps(fn () => $question->increment('views'));
 
         app(BadgeService::class)->checkAndAwardForViews($question->user, $question);
 
-        return response()->json($this->questionResource($question));
+        return response()->json($this->withViewerState($question, $this->questionResource($question)));
     }
 
     public function update(Request $request, Question $question)
@@ -102,21 +97,18 @@ class QuestionController extends Controller
 
         $data = $request->validate([
             'title' => 'sometimes|string|min:15|max:255',
-            'body'  => 'sometimes|string|min:30',
+            'body'  => 'sometimes|string|min:30|max:30000',
             'tags'  => 'sometimes|array|min:1|max:5',
-            'tags.*' => 'string|max:35',
+            'tags.*' => 'required|string|max:35|regex:/[a-z0-9]/i',
         ]);
 
         $question->update($data);
 
         if (isset($data['tags'])) {
-            $tagIds = collect($data['tags'])->map(function ($name) {
-                return Tag::firstOrCreate(
-                    ['slug' => \Illuminate\Support\Str::slug($name)],
-                    ['name' => $name, 'color' => $this->randomColor()]
-                )->id;
-            });
+            $previous = $question->tags()->pluck('tags.id');
+            $tagIds = Tag::idsFor($data['tags']);
             $question->tags()->sync($tagIds);
+            Tag::refreshCounts($previous->merge($tagIds)->unique());
         }
 
         return response()->json($this->questionResource($question->load(['user', 'tags'])));
@@ -127,8 +119,10 @@ class QuestionController extends Controller
         $this->authorize('delete', $question);
 
         $tagIds = $question->tags()->pluck('tags.id');
-        $question->delete();
-        Tag::whereIn('id', $tagIds)->where('questions_count', '>', 0)->decrement('questions_count');
+        DB::transaction(function () use ($question, $tagIds) {
+            $question->delete();
+            Tag::refreshCounts($tagIds);
+        });
 
         return response()->json(null, 204);
     }
@@ -146,6 +140,27 @@ class QuestionController extends Controller
             ->get();
 
         return response()->json($related);
+    }
+
+    /** Ajoute les votes et le favori du visiteur, s'il est connecté. */
+    private function withViewerState(Question $question, array $data): array
+    {
+        $user = auth('sanctum')->user();
+
+        $answerVotes = $user
+            ? $user->votes()->where('votable_type', Answer::class)
+                ->whereIn('votable_id', $question->answers->pluck('id'))->pluck('value', 'votable_id')
+            : collect();
+
+        $data['user_vote'] = $user
+            ? $user->votes()->where('votable_type', Question::class)->where('votable_id', $question->id)->value('value')
+            : null;
+        $data['is_bookmarked'] = $user
+            && DB::table('bookmarks')->where('user_id', $user->id)->where('question_id', $question->id)->exists();
+        $data['answers'] = collect($data['answers'])
+            ->map(fn ($a) => $a + ['user_vote' => $answerVotes[$a['id']] ?? null]);
+
+        return $data;
     }
 
     private function questionResource(Question $q): array
@@ -207,11 +222,5 @@ class QuestionController extends Controller
             'avatar_url' => $u->avatar_url,
             'reputation' => $u->reputation,
         ];
-    }
-
-    private function randomColor(): string
-    {
-        $colors = ['#6366f1', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#3b82f6', '#ef4444', '#14b8a6'];
-        return $colors[array_rand($colors)];
     }
 }

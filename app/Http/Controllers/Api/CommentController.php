@@ -44,7 +44,7 @@ class CommentController extends Controller
 
     public function destroy(Request $request, Comment $comment)
     {
-        if ($comment->user_id !== $request->user()->id) {
+        if ($comment->user_id !== $request->user()->id && !$request->user()->is_admin) {
             return response()->json(['message' => 'Non autorisé.'], 403);
         }
         $comment->delete();

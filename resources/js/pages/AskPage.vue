@@ -81,9 +81,7 @@
                 v-model="tagInput"
                 class="tag-input"
                 placeholder="Ajouter un tag et appuyer sur Entrée..."
-                @keydown.enter.prevent="addTag"
-                @keydown.comma.prevent="addTag"
-                @keydown.backspace="onTagBackspace"
+                @keydown="onTagKeydown"
                 list="tag-suggestions"
               />
               <datalist id="tag-suggestions">
@@ -157,6 +155,7 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import MarkdownRenderer from '../components/MarkdownRenderer.vue'
 import api from '../api'
+import { normalizeTag } from '../utils/format'
 
 const router = useRouter()
 const form = ref({ title: '', body: '', tags: [] })
@@ -175,11 +174,15 @@ onMounted(async () => {
 })
 
 function addTag() {
-  const t = tagInput.value.trim().toLowerCase().replace(/[^a-z0-9-+#.]/g, '')
+  const t = normalizeTag(tagInput.value)
   if (t && !form.value.tags.includes(t) && form.value.tags.length < 5) form.value.tags.push(t)
   tagInput.value = ''
 }
 function removeTag(i) { form.value.tags.splice(i, 1) }
+function onTagKeydown(e) {
+  if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addTag() }
+  else if (e.key === 'Backspace') onTagBackspace()
+}
 function onTagBackspace() { if (!tagInput.value && form.value.tags.length) form.value.tags.pop() }
 
 function insert(before, after) {
@@ -206,7 +209,7 @@ async function submit() {
     router.push({ name: 'question', params: { slug: data.slug } })
   } catch (e) {
     const errs = e.response?.data?.errors
-    if (errs) Object.keys(errs).forEach(k => { errors.value[k] = errs[k][0] })
+    if (errs) Object.keys(errs).forEach(k => { errors.value[k.split('.')[0]] = errs[k][0] })
     else submitError.value = e.response?.data?.message || 'Une erreur est survenue.'
   } finally { submitting.value = false }
 }

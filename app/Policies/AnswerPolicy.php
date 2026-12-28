@@ -14,6 +14,6 @@ class AnswerPolicy
 
     public function delete(User $user, Answer $answer): bool
     {
-        return $user->id === $answer->user_id;
+        return $user->id === $answer->user_id || $user->is_admin;
     }
 }

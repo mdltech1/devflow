@@ -83,7 +83,11 @@ class UserController extends Controller
             return response()->json(['errors' => ['current_password' => ['Mot de passe actuel incorrect.']]], 422);
         }
 
-        $request->user()->update(['password' => Hash::make($data['password'])]);
+        $user = $request->user();
+        $user->update(['password' => $data['password']]);
+
+        // Déconnecte les autres appareils.
+        $user->tokens()->whereKeyNot($user->currentAccessToken()->getKey())->delete();
 
         return response()->json(['message' => 'Mot de passe mis à jour.']);
     }

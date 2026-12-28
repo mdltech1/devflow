@@ -13,10 +13,10 @@ class TagController extends Controller
         $query = Tag::orderByDesc('questions_count');
 
         if ($request->filled('q')) {
-            $query->where('name', 'like', '%' . $request->q . '%');
+            $query->whereLike('name', '%' . $request->q . '%');
         }
 
-        $tags = $query->paginate(36);
+        $tags = $query->paginate(max(1, min(50, $request->integer('per_page', 36))));
 
         return response()->json([
             'data' => $tags->items(),

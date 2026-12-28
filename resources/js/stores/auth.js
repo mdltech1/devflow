@@ -29,8 +29,9 @@ export const useAuthStore = defineStore('auth', () => {
             const { data } = await api.get('/me')
             user.value = data
             localStorage.setItem('user', JSON.stringify(data))
-        } catch {
-            clearAuth()
+        } catch (e) {
+            // Une coupure réseau ne doit pas déconnecter l'utilisateur.
+            if (e.response?.status === 401) clearAuth()
         }
     }
 

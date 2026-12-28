@@ -4,41 +4,30 @@
 
 <script setup>
 import { computed } from 'vue'
+import MarkdownIt from 'markdown-it'
+import hljs from 'highlight.js/lib/common'
+import 'highlight.js/styles/github-dark.css'
 
 const props = defineProps({ content: String })
 
-const rendered = computed(() => {
-  if (!props.content) return ''
-  let html = props.content
-    // Code blocks
-    .replace(/```(\w*)\n?([\s\S]*?)```/g, (_, lang, code) =>
-      `<pre><code class="language-${lang || 'plaintext'}">${escapeHtml(code.trim())}</code></pre>`
-    )
-    // Inline code
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    // Bold
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    // Italic
-    .replace(/_(.+?)_/g, '<em>$1</em>')
-    // Headings
-    .replace(/^### (.+)$/gm, '<h3>$1</h3>')
-    .replace(/^## (.+)$/gm, '<h2>$1</h2>')
-    .replace(/^# (.+)$/gm, '<h1>$1</h1>')
-    // Unordered lists
-    .replace(/^\* (.+)$/gm, '<li>$1</li>')
-    .replace(/(<li>.*<\/li>\n?)+/g, '<ul>$&</ul>')
-    // Links
-    .replace(/\[(.+?)\]\((.+?)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
-    // Line breaks
-    .replace(/\n\n/g, '</p><p>')
-
-  return `<p>${html}</p>`
+// html: false échappe tout HTML saisi par les utilisateurs (protection XSS) ;
+// markdown-it refuse aussi les liens javascript:, vbscript: et data:.
+const md = new MarkdownIt({
+  html: false,
+  linkify: true,
+  breaks: true,
+  highlight: (code, lang) =>
+    lang && hljs.getLanguage(lang) ? hljs.highlight(code, { language: lang }).value : '',
 })
 
-function escapeHtml(str) {
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
+// Images distantes désactivées (pistage des lecteurs) : affichées comme texte.
+md.disable('image')
+
+md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
+  tokens[idx].attrSet('target', '_blank')
+  tokens[idx].attrSet('rel', 'noopener noreferrer nofollow ugc')
+  return self.renderToken(tokens, idx, options)
 }
+
+const rendered = computed(() => md.render(props.content || ''))
 </script>

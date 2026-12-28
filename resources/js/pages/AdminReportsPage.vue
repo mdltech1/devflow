@@ -19,7 +19,7 @@
 
     <template v-else>
       <div v-if="reports.length === 0" class="empty-state">
-        <p>Aucun signalement {{ statusFilter !== 'all' ? `"${statusFilter}"` : '' }}.</p>
+        <p>Aucun signalement {{ statusFilter !== 'all' ? `« ${filters.find(f => f.value === statusFilter).label} »` : '' }}.</p>
       </div>
 
       <div v-else class="admin-report-list">
@@ -48,10 +48,11 @@
               >
                 {{ report.reportable.title }}
               </RouterLink>
-              <span v-else class="admin-report-excerpt">
+              <RouterLink v-else :to="`/questions/${report.reportable.question?.slug}`" target="_blank" class="admin-report-link">
                 {{ report.reportable.body?.replace(/[#*`]/g, '').slice(0, 120) }}…
-              </span>
+              </RouterLink>
             </div>
+            <div v-else class="admin-report-preview"><em>Contenu supprimé</em></div>
           </div>
 
           <div class="admin-report-actions">

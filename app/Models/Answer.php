@@ -17,6 +17,15 @@ class Answer extends Model
         'is_accepted' => 'boolean',
     ];
 
+    protected static function booted(): void
+    {
+        static::deleting(function ($answer) {
+            $answer->comments()->delete();
+            $answer->votes()->delete();
+            Report::resolveFor($answer);
+        });
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);

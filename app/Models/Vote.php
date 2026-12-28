@@ -8,6 +8,8 @@ class Vote extends Model
 {
     protected $fillable = ['user_id', 'votable_id', 'votable_type', 'value'];
 
+    protected $casts = ['value' => 'integer'];
+
     public function user()
     {
         return $this->belongsTo(User::class);

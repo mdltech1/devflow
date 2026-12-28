@@ -14,16 +14,21 @@ class User extends Authenticatable
 
     protected $fillable = [
         'name', 'username', 'email', 'password',
-        'bio', 'avatar', 'location', 'website', 'reputation', 'is_admin',
+        'bio', 'avatar', 'location', 'website', 'reputation',
     ];
 
-    protected $hidden = ['password', 'remember_token'];
+    // Ces modèles sont sérialisés dans des réponses publiques : l'email et le statut
+    // admin ne sont exposés que via AuthController::userResource().
+    protected $hidden = ['password', 'remember_token', 'email', 'email_verified_at', 'is_admin', 'avatar'];
+
+    protected $appends = ['avatar_url'];
 
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_admin' => 'boolean',
         ];
     }
 
@@ -50,6 +55,13 @@ class User extends Authenticatable
     public function badges()
     {
         return $this->belongsToMany(Badge::class, 'user_badges')->withTimestamps();
+    }
+
+    // La valeur brute peut passer sous 1 ; seul l'affichage est borné, afin que
+    // l'annulation d'un vote négatif ne crée pas de points.
+    public function getReputationAttribute($value): int
+    {
+        return max(1, (int) ($value ?? 1));
     }
 
     public function getAvatarUrlAttribute(): string

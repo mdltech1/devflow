@@ -1,4 +1,5 @@
 <template>
+  <div>
   <ConfirmModal
     v-model="modal.open"
     :title="modal.title"
@@ -18,7 +19,7 @@
       <h1 class="question-page-title">{{ question.title }}</h1>
       <div class="question-meta-bar">
         <span>Posée le {{ formatDate(question.created_at) }}</span>
-        <span>Modifiée {{ timeAgo(question.updated_at) }}</span>
+        <span>Active {{ timeAgo(question.updated_at) }}</span>
         <span>{{ question.views }} vue{{ question.views !== 1 ? 's' : '' }}</span>
         <RouterLink v-if="auth.isAuthenticated" to="/ask" class="btn-ask-sm ml-auto">Poser une question</RouterLink>
       </div>
@@ -31,7 +32,7 @@
 
     <!-- Question body -->
     <div class="post-layout">
-      <VoteWidget type="question" :id="question.id" :votes="question.votes_count" />
+      <VoteWidget type="question" :id="question.id" :votes="question.votes_count" :initial-user-vote="question.user_vote" />
       <div class="post-content">
 
         <!-- View mode -->
@@ -45,7 +46,7 @@
               </button>
               <ReportButton v-if="auth.isAuthenticated && auth.user?.id !== question.user?.id" type="question" :id="question.id" />
               <button v-if="auth.user?.id === question.user?.id" class="action-link" @click="startEditQuestion">Modifier</button>
-              <button v-if="auth.user?.id === question.user?.id" class="action-link action-link--danger" @click="deleteQuestion">Supprimer</button>
+              <button v-if="canDelete(question)" class="action-link action-link--danger" @click="deleteQuestion">Supprimer</button>
             </div>
             <div class="post-author-card">
               <span class="author-label">posée</span>
@@ -81,9 +82,7 @@
                 v-model="editTagInput"
                 class="tag-input"
                 placeholder="Ajouter un tag…"
-                @keydown.enter.prevent="addEditTag"
-                @keydown.comma.prevent="addEditTag"
-                @keydown.backspace="onEditTagBackspace"
+                @keydown="onEditTagKeydown"
                 list="edit-tag-suggestions"
               />
               <datalist id="edit-tag-suggestions">
@@ -121,7 +120,7 @@
       </div>
 
       <div v-for="answer in sortedAnswers" :key="answer.id" class="post-layout" :class="{ 'post-layout--accepted': answer.is_accepted }">
-        <VoteWidget type="answer" :id="answer.id" :votes="answer.votes_count" :accepted="answer.is_accepted" />
+        <VoteWidget type="answer" :id="answer.id" :votes="answer.votes_count" :initial-user-vote="answer.user_vote" :accepted="answer.is_accepted" />
         <div class="post-content">
           <div v-if="answer.is_accepted" class="accepted-banner">
             <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
@@ -136,7 +135,7 @@
                 <button v-if="auth.user?.id === question.user?.id && !question.accepted_answer_id" class="action-link action-link--accept" @click="acceptAnswer(answer)">✓ Accepter</button>
                 <ReportButton v-if="auth.isAuthenticated && auth.user?.id !== answer.user?.id" type="answer" :id="answer.id" />
                 <button v-if="auth.user?.id === answer.user?.id" class="action-link" @click="startEditAnswer(answer)">Modifier</button>
-                <button v-if="auth.user?.id === answer.user?.id" class="action-link action-link--danger" @click="deleteAnswer(answer)">Supprimer</button>
+                <button v-if="canDelete(answer)" class="action-link action-link--danger" @click="deleteAnswer(answer)">Supprimer</button>
               </div>
               <div class="post-author-card">
                 <span class="author-label">répondu</span>
@@ -217,6 +216,8 @@
   </aside>
 
   </div>
+  <NotFoundPage v-else />
+  </div>
 </template>
 
 <script setup>
@@ -229,7 +230,9 @@ import MarkdownRenderer from '../components/MarkdownRenderer.vue'
 import CommentList from '../components/CommentList.vue'
 import ConfirmModal from '../components/ConfirmModal.vue'
 import ReportButton from '../components/ReportButton.vue'
+import NotFoundPage from './NotFoundPage.vue'
 import api from '../api'
+import { timeAgo, normalizeTag } from '../utils/format'
 
 const route  = useRoute()
 const router = useRouter()
@@ -263,7 +266,7 @@ const answerSorts = [
 const sortedAnswers = computed(() => {
   if (!question.value?.answers) return []
   const arr = [...question.value.answers]
-  if (answerSort.value === 'votes')   return arr.sort((a, b) => b.votes_count - a.votes_count)
+  if (answerSort.value === 'votes')   return arr.sort((a, b) => b.is_accepted - a.is_accepted || b.votes_count - a.votes_count)
   if (answerSort.value === 'newest')  return arr.sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
   if (answerSort.value === 'oldest')  return arr.sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
   return arr
@@ -273,13 +276,18 @@ const sortedAnswers = computed(() => {
 const editingQuestion = ref(null)
 const editTagInput    = ref('')
 
+function onEditTagKeydown(e) {
+  if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addEditTag() }
+  else if (e.key === 'Backspace') onEditTagBackspace()
+}
+
 function onEditTagBackspace() {
   if (!editTagInput.value && editingQuestion.value?.tags.length)
     editingQuestion.value.tags.pop()
 }
 
 function addEditTag() {
-  const t = editTagInput.value.trim().toLowerCase().replace(/[^a-z0-9-+#.]/g, '')
+  const t = normalizeTag(editTagInput.value)
   if (t && !editingQuestion.value.tags.includes(t) && editingQuestion.value.tags.length < 5)
     editingQuestion.value.tags.push(t)
   editTagInput.value = ''
@@ -341,6 +349,8 @@ async function saveAnswer(answer) {
   }
 }
 
+const canDelete = post => !!auth.user && (auth.user.id === post.user?.id || auth.user.is_admin)
+
 // Delete modal
 const modal = reactive({ open: false, title: '', description: '', loading: false, onConfirm: () => {} })
 
@@ -360,7 +370,10 @@ function deleteAnswer(answer) {
         question.value.answers_count--
         modal.open = false
         notify.add('Réponse supprimée.')
-      } catch { modal.loading = false }
+      } catch (e) {
+        modal.loading = false
+        notify.add(e.response?.data?.message || 'Suppression impossible.', 'error')
+      }
     },
   })
 }
@@ -375,7 +388,10 @@ function deleteQuestion() {
         await api.delete(`/questions/${question.value.id}`)
         notify.add('Question supprimée.')
         router.push('/')
-      } catch { modal.loading = false }
+      } catch (e) {
+        modal.loading = false
+        notify.add(e.response?.data?.message || 'Suppression impossible.', 'error')
+      }
     },
   })
 }
@@ -395,11 +411,11 @@ onMounted(async () => {
       .catch(() => {})
 
     if (auth.isAuthenticated) {
-      api.get('/me/bookmarks').then(r => {
-        isBookmarked.value = r.data.data.some(b => b.id === question.value.id)
-      }).catch(() => {})
+      isBookmarked.value = question.value.is_bookmarked
     }
-  } catch { router.push('/') }
+  } catch (e) {
+    if (e.response?.status !== 404) notify.add('Impossible de charger la question.', 'error')
+  }
   finally  { loading.value = false }
 })
 
@@ -425,19 +441,12 @@ async function acceptAnswer(answer) {
     question.value.accepted_answer_id = answer.id
     question.value.answers.forEach(a => { a.is_accepted = a.id === answer.id })
     notify.add('Réponse acceptée.')
-  } catch {}
+  } catch (e) {
+    notify.add(e.response?.data?.message || 'Erreur.', 'error')
+  }
 }
 
 function formatDate(d) {
   return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
-}
-function timeAgo(d) {
-  const diff = Date.now() - new Date(d).getTime()
-  const m = Math.floor(diff / 60000)
-  if (m < 1)  return 'à l\'instant'
-  if (m < 60) return `il y a ${m}min`
-  const h = Math.floor(m / 60)
-  if (h < 24) return `il y a ${h}h`
-  return `il y a ${Math.floor(h / 24)}j`
 }
 </script>

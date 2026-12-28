@@ -1552,7 +1552,11 @@ input, textarea, select { font-family: inherit; }
 }
 .markdown-body strong { font-weight: 700; }
 .markdown-body em { font-style: italic; }
-.markdown-body ul { padding-left: 20px; margin-bottom: 14px; }
+.markdown-body ul, .markdown-body ol { padding-left: 24px; margin-bottom: 14px; }
+.markdown-body ul { list-style: disc; }
+.markdown-body ol { list-style: decimal; }
+.markdown-body blockquote { border-left: 3px solid var(--border); padding-left: 14px; margin-bottom: 14px; }
+.markdown-body th, .markdown-body td { border: 1px solid var(--border); padding: 6px 10px; }
 .markdown-body li { margin-bottom: 5px; line-height: 1.6; }
 .markdown-body a { color: var(--brand); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
 

@@ -252,13 +252,15 @@
     </Teleport>
 
   </div>
+  <NotFoundPage v-else />
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, reactive } from 'vue'
+import { ref, computed, onMounted, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationsStore } from '../stores/notifications'
+import NotFoundPage from './NotFoundPage.vue'
 import api from '../api'
 
 const route  = useRoute()
@@ -412,12 +414,9 @@ async function fetchUser() {
       loadQuestions(),
       api.get(`/users/${data.id}/badges`).then(r => { userBadges.value = r.data }),
     ])
-  } finally { loading.value = false }
+  } catch { /* profil absent : page 404 */ }
+  finally { loading.value = false }
 }
 
 onMounted(fetchUser)
-watch(() => route.params.username, () => {
-  questions.value = []; answers.value = []; bookmarks.value = []
-  fetchUser()
-})
 </script>

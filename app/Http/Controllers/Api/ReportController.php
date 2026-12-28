@@ -69,6 +69,7 @@ class ReportController extends Controller
         }
 
         $reports = $query->paginate(20);
+        $reports->loadMorph('reportable', [Answer::class => ['question:id,slug,title']]);
 
         return response()->json([
             'data' => $reports->items(),

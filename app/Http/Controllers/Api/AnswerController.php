@@ -14,7 +14,7 @@ class AnswerController extends Controller
     public function store(Request $request, Question $question)
     {
         $data = $request->validate([
-            'body' => 'required|string|min:30',
+            'body' => 'required|string|min:30|max:30000',
         ]);
 
         $answer = DB::transaction(function () use ($data, $request, $question) {
@@ -36,7 +36,7 @@ class AnswerController extends Controller
     {
         $this->authorize('update', $answer);
 
-        $data = $request->validate(['body' => 'required|string|min:30']);
+        $data = $request->validate(['body' => 'required|string|min:30|max:30000']);
         $answer->update($data);
 
         return response()->json($this->answerResource($answer->load('user')));
